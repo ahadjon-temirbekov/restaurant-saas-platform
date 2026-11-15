@@ -1,0 +1,103 @@
+from rest_framework import viewsets
+from rest_framework.response import Response
+from rest_framework.decorators import action
+from restaurant.models import Restaurant
+from restaurant.serializers import RestaurantSerializer, CategorySerializer, OrderSerializer, TableSerializer, \
+    ProductSerializer, EmployeeSerializer, IngredientSerializer,JobSerializer
+from django.db.models import Sum
+from rest_framework.permissions import IsAuthenticated
+from rest_framework import filters
+
+
+
+class RestaurantViewSet(viewsets.ModelViewSet):
+    queryset = Restaurant.objects.all()
+    serializer_class = RestaurantSerializer
+    permission_classes = [IsAuthenticated,]
+    filter_backends = (filters.SearchFilter,)
+    search_fields = ["name","phone","address"]
+
+    def get_queryset(self):
+        if getattr(self, "swagger_fake_view", False):
+            return Restaurant.objects.none()
+
+        user = self.request.user
+        if not user.is_authenticated:
+            return Restaurant.objects.none()
+
+        return Restaurant.objects.filter(user=user)
+
+    def perform_create(self, serializer):
+        serializer.save(user=self.request.user)
+
+    @action(detail=True, methods=['get'])
+    def table(self, request,pk=None):
+        restaurant = self.get_object()
+        tables = restaurant.tables.all()
+        page = self.paginate_queryset(tables)
+        serializer = TableSerializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
+
+    @action(detail=True, methods=['get'])
+    def product(self, request,pk=None):
+        restaurant = self.get_object()
+        products = restaurant.products.all()
+        page = self.paginate_queryset(products)
+        serializer = ProductSerializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
+
+    @action(detail=True, methods=['get'])
+    def category(self, request,pk=None):
+        restaurant = self.get_object()
+        categories = restaurant.categories.all()
+        serializer = CategorySerializer(categories, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['get'])
+    def order(self, request,pk=None):
+        restaurant = self.get_object()
+        orders = restaurant.orders.all()
+        total_price_data = restaurant.orders.aggregate(
+            total=Sum(
+                'total_price'
+            )
+        )['total'] or 0
+        page = self.paginate_queryset(orders)
+        if page is not None:
+            serializer = OrderSerializer(page, many=True)
+            response = self.get_paginated_response(serializer.data)
+            response.data['total_price'] = total_price_data
+            return response
+        serializer = OrderSerializer(orders, many=True)
+        return Response({
+            'total_price_data': total_price_data,
+            'orders': serializer.data
+        })
+
+    @action(detail=False,methods=['get'])
+    def restaurant_list(self,request):
+        restaurants = Restaurant.objects.filter(user=self.request.user)
+        serializer = RestaurantSerializer(restaurants, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['get'])
+    def employee(self,request,pk=None):
+        restaurant = self.get_object()
+        employees = restaurant.employees.all()
+        page = self.paginate_queryset(employees)
+        serializer = EmployeeSerializer(page, many=True)
+        return self.get_paginated_response(serializer.data)
+
+    @action(detail=True, methods=['get'])
+    def ingredient(self, request,pk=None):
+        restaurant = self.get_object()
+        ingredients = restaurant.ingredients.all()
+        serializer = IngredientSerializer(ingredients, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['get'])
+    def job(self, request,pk=None):
+        restaurant = self.get_object()
+        jobs = restaurant.jobs.all()
+        serializer = JobSerializer(jobs, many=True)
+        return Response(serializer.data)
