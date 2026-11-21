@@ -8,3 +8,5 @@ from .production_batche_filters import *
 from .flash_sale_filters import *
 from .debt_filters import *
 from .employee_filters import *
+from .job_filters import *
+from .job_offer_filters import *

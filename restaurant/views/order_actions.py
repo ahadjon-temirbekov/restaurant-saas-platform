@@ -1,7 +1,7 @@
 
 from django.db import transaction
 from django.shortcuts import get_object_or_404
-
+from restaurant.permissions import IsAddToOrderView
 from drf_yasg.utils import swagger_auto_schema
 from rest_framework.views import APIView
 from rest_framework.permissions import IsAuthenticated
@@ -34,7 +34,7 @@ def validate_quantity(value):
 
 
 class AddToOrderView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated,IsAddToOrderView]
 
     @swagger_auto_schema(request_body=AddToOrderInputSerializer)
     @transaction.atomic
@@ -59,12 +59,11 @@ class AddToOrderView(APIView):
 
         restaurant = get_object_or_404(
             Restaurant,
-            id=restaurant_id,
-            user=request.user
+            id=restaurant_id
         )
 
         table = get_object_or_404(
-            Table,
+            Table.objects.select_for_update(),
             id=table_id,
             restaurant=restaurant
         )
@@ -115,7 +114,7 @@ class AddToOrderView(APIView):
 
 
 class RemoveToOrderView(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated,IsAddToOrderView]
 
     @swagger_auto_schema(request_body=AddToOrderInputSerializer)
     @transaction.atomic
@@ -141,11 +140,10 @@ class RemoveToOrderView(APIView):
         restaurant = get_object_or_404(
             Restaurant,
             id=restaurant_id,
-            user=request.user
         )
 
         table = get_object_or_404(
-            Table,
+            Table.objects.select_for_update(),
             id=table_id,
             restaurant=restaurant
         )
@@ -157,14 +155,14 @@ class RemoveToOrderView(APIView):
         )
 
         order = get_object_or_404(
-            Order,
+            Order.objects.select_for_update(),
             restaurant=restaurant,
             table=table,
             complete=False
         )
 
         order_item = get_object_or_404(
-            OrderItem,
+            OrderItem.objects.select_for_update(),
             order=order,
             product=product
         )
@@ -198,7 +196,7 @@ class RemoveToOrderView(APIView):
 
 
 class OrderConfirm(APIView):
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated,IsAddToOrderView]
 
     @transaction.atomic
     @swagger_auto_schema(query_serializer=OrderItemFilterSerializer)
@@ -214,18 +212,17 @@ class OrderConfirm(APIView):
 
         restaurant = get_object_or_404(
             Restaurant,
-            id=restaurant_id,
-            user=request.user
+            id=restaurant_id
         )
 
         table = get_object_or_404(
-            Table,
+            Table.objects.select_for_update(),
             id=table_id,
             restaurant=restaurant
         )
 
         order = get_object_or_404(
-            Order,
+            Order.objects.select_for_update(),
             restaurant=restaurant,
             table=table,
             complete=False

@@ -1,6 +1,7 @@
 from django.db import transaction
+from django.db.models import Q
 from drf_yasg.utils import swagger_auto_schema
-from rest_framework import viewsets, status
+from rest_framework import viewsets, status, serializers
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
@@ -11,22 +12,46 @@ from django_filters import rest_framework as django_filters
 from restaurant.filters import OrderFilter
 from rest_framework import filters
 from rest_framework.decorators import action
-
+from restaurant.permissions import IsOrderOwnerOrEmployee,IsOrderItemOwnerOrEmployee
 from restaurant.services import recalculate_order
 
 
 class OrderViewSet(viewsets.ModelViewSet):
-    queryset = Order.objects.all()
+    queryset = Order.objects.none()
     serializer_class = OrderSerializer
 
-    permission_classes = [IsAuthenticated,]
+    permission_classes = [IsAuthenticated,IsOrderOwnerOrEmployee]
     filter_backends = (django_filters.DjangoFilterBackend,filters.SearchFilter)
     filterset_class = OrderFilter
     search_fields = ["restaurant__name","table__name","total_price"]
 
-
     def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+        user = self.request.user
+        restaurant = serializer.validated_data['restaurant']
+        table = serializer.validated_data['table']
+
+        is_owner = restaurant.user == user
+
+        is_employee = restaurant.employees.filter(
+            user=user,
+            status=True
+        ).exists()
+
+        if not (is_owner or is_employee):
+            raise serializers.ValidationError({
+                'restaurant': "Siz bu restoranga order yarata olmaysiz."
+            })
+
+        if table.restaurant_id != restaurant.id:
+            raise serializers.ValidationError({
+                'table': "Bu stol tanlangan restoranga tegishli emas."
+            })
+
+        serializer.save(created_by=user)
+
+
+
+
 
 
     def get_queryset(self):
@@ -37,7 +62,13 @@ class OrderViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return Order.objects.none()
 
-        return Order.objects.filter(restaurant__user=user)
+        return Order.objects.filter(
+            Q(restaurant__user=user) |
+            Q(
+                restaurant__employees__user=user,
+                restaurant__employees__status=True
+            )
+        ).distinct()
 
     @action(detail=False,methods=["get"])
     def statistics(self, request):
@@ -54,9 +85,9 @@ class OrderViewSet(viewsets.ModelViewSet):
 
 
 class OrderItemViewSet(viewsets.ModelViewSet):
-    queryset = OrderItem.objects.all()
+    queryset = OrderItem.objects.none()
     serializer_class = OrderItemSerializer
-    permission_classes = [IsAuthenticated,]
+    permission_classes = [IsAuthenticated,IsOrderItemOwnerOrEmployee]
 
 
     def get_queryset(self):
@@ -67,10 +98,33 @@ class OrderItemViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return OrderItem.objects.none()
 
-        return OrderItem.objects.filter(order__restaurant__user=user)
+        return OrderItem.objects.filter(
+            Q(order__restaurant__user=user)|
+            Q(
+                order__restaurant__employees__user=user,
+                order__restaurant__employees__status=True
+            )
+        ).distinct()
+
+
     @transaction.atomic
     def perform_create(self, serializer):
-        order_item = serializer.save(created_by=self.request.user)
+        user = self.request.user
+        order = serializer.validated_data['order']
+
+        is_owner = order.restaurant.user == user
+
+        is_employee = order.restaurant.employees.filter(
+            user=user,
+            status=True
+        ).exists()
+
+        if not (is_owner or is_employee):
+            raise serializers.ValidationError(
+                "Siz bu Orderga mahsulot qo'sha olmaysiz."
+            )
+
+        order_item = serializer.save(created_by=user)
         recalculate_order(order_item.order)
 
     @transaction.atomic
@@ -86,47 +140,66 @@ class OrderItemViewSet(viewsets.ModelViewSet):
 
 
 class OrderItems(APIView):
-    permission_classes = [IsAuthenticated,]
+    permission_classes = [IsAuthenticated]
+
     @swagger_auto_schema(query_serializer=OrderItemFilterSerializer)
-    def get(self,request):
+    def get(self, request):
         restaurant_id = request.query_params.get('restaurant')
         table_id = request.query_params.get('table')
 
         if not restaurant_id or not table_id:
-            return Response({"detail": "Restaurant va table parametrlari talab qilinadi."}, status=400)
+            return Response(
+                {"detail": "Restaurant va table parametrlari talab qilinadi."},
+                status=400
+            )
 
         order = Order.objects.filter(
-            restaurant__user=request.user,
+            Q(restaurant__user=request.user) |
+            Q(
+                restaurant__employees__user=request.user,
+                restaurant__employees__status=True
+            ),
             restaurant_id=restaurant_id,
             table_id=table_id,
             complete=False
-        ).first()
+        ).distinct().first()
 
         if not order:
             return Response([], status=200)
-        
+
         order_items = order.items.all()
         serializer = OrderItemSerializer(order_items, many=True)
         return Response(serializer.data)
 
 
-
 class OrderCheck(APIView):
-    permission_classes = [IsAuthenticated,]
+    permission_classes = [IsAuthenticated]
+
     @swagger_auto_schema(query_serializer=OrderCheckSerializer)
-    def get(self,request):
-        user = self.request.user
+    def get(self, request):
         order_id = request.query_params.get('order')
-        order = get_object_or_404(Order,id=order_id)
-        if order.restaurant.user != user:
-            return Response({
-                "message":"Permission Denied"
-            },status.HTTP_403_FORBIDDEN)
+
+        order = get_object_or_404(
+            Order.objects.filter(
+                Q(restaurant__user=request.user) |
+                Q(
+                    restaurant__employees__user=request.user,
+                    restaurant__employees__status=True
+                )
+            ).distinct(),
+            id=order_id
+        )
+
         order_serializer = OrderSerializer(order)
         order_items = order.items.all()
-        order_items_serializer = OrderItemSerializer(order_items, many=True)
+        order_items_serializer = OrderItemSerializer(
+            order_items,
+            many=True
+        )
+
         data = {
-            'order':order_serializer.data,
-            'order_items_serializer':order_items_serializer.data
+            'order': order_serializer.data,
+            'order_items_serializer': order_items_serializer.data
         }
-        return Response(data,status.HTTP_200_OK)
+
+        return Response(data, status=status.HTTP_200_OK)

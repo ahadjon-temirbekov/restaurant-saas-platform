@@ -1,21 +1,28 @@
 from rest_framework import viewsets
 from rest_framework.response import Response
 from rest_framework.decorators import action
-from restaurant.models import Restaurant
+from restaurant.models import Restaurant,Employee
 from restaurant.serializers import RestaurantSerializer, CategorySerializer, OrderSerializer, TableSerializer, \
-    ProductSerializer, EmployeeSerializer, IngredientSerializer,JobSerializer
-from django.db.models import Sum
+    ProductSerializer, EmployeeSerializer, IngredientSerializer,JobSerializer,MyRestaurantSerializer
+from django.db.models import Sum, Q,Prefetch
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import filters
+from restaurant.permissions import IsRestaurantOwnerOrEmployee
 
 
 
 class RestaurantViewSet(viewsets.ModelViewSet):
     queryset = Restaurant.objects.all()
     serializer_class = RestaurantSerializer
-    permission_classes = [IsAuthenticated,]
+    permission_classes = [IsAuthenticated,IsRestaurantOwnerOrEmployee]
     filter_backends = (filters.SearchFilter,)
     search_fields = ["name","phone","address"]
+
+    def get_serializer_class(self):
+        if self.action == 'my_restaurants':
+            return MyRestaurantSerializer
+
+        return RestaurantSerializer
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -25,7 +32,10 @@ class RestaurantViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return Restaurant.objects.none()
 
-        return Restaurant.objects.filter(user=user)
+        return Restaurant.objects.filter(
+            Q(user=user) |
+            Q(employees__user=user,employees__status=True)
+        ).distinct()
 
     def perform_create(self, serializer):
         serializer.save(user=self.request.user)
@@ -76,7 +86,11 @@ class RestaurantViewSet(viewsets.ModelViewSet):
 
     @action(detail=False,methods=['get'])
     def restaurant_list(self,request):
-        restaurants = Restaurant.objects.filter(user=self.request.user)
+        user = request.user
+        restaurants = Restaurant.objects.filter(
+            Q(user=user) |
+            Q(employees__user=user,employees__status=True)
+        ).distinct()
         serializer = RestaurantSerializer(restaurants, many=True)
         return Response(serializer.data)
 
@@ -100,4 +114,25 @@ class RestaurantViewSet(viewsets.ModelViewSet):
         restaurant = self.get_object()
         jobs = restaurant.jobs.all()
         serializer = JobSerializer(jobs, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['get'])
+    def my_restaurants(self, request):
+        user = request.user
+
+        restaurants = self.get_queryset().prefetch_related(
+            Prefetch(
+                "employees",
+                queryset=Employee.objects.filter(user=user, status=True),
+                to_attr="current_user_employees"
+            )
+        ).order_by('-created_at', '-id')
+
+        page = self.paginate_queryset(restaurants)
+
+        if page is not None:
+            serializer = self.get_serializer(page, many=True)
+            return self.get_paginated_response(serializer.data)
+
+        serializer = self.get_serializer(restaurants, many=True)
         return Response(serializer.data)

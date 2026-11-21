@@ -1,9 +1,11 @@
 from rest_framework import serializers
+
 from restaurant.models import Employee,Job,JobOffer,WorkSchedule
 
 class EmployeeSerializer(serializers.ModelSerializer):
     restaurant_name = serializers.CharField(source='restaurant.name', read_only=True)
     job_title = serializers.CharField(source='job.title', read_only=True)
+    user_username = serializers.CharField(source='user.username', read_only=True)
     class Meta:
         model = Employee
         fields = [
@@ -13,6 +15,7 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "job",
             "job_title",
             "user",
+            "user_username",
             "first_name",
             "last_name",
             "year_of_birth",
@@ -23,9 +26,22 @@ class EmployeeSerializer(serializers.ModelSerializer):
             "description",
             "status",
             "hire_date",
+            "salary",
             "created_at",
             "updated_at",
         ]
+
+    def validate(self, attrs):
+        job = attrs.get('job', self.instance.job if self.instance else None)
+        salary = attrs.get('salary', self.instance.salary if self.instance else None)
+
+        if job and salary is not None:
+            if not job.min_salary <= salary <= job.max_salary:
+                raise serializers.ValidationError({
+                    'salary': f"Oylik {job.min_salary} va {job.max_salary} oralig'ida bo'lishi kerak."
+                })
+
+        return attrs
 
 
 class JobSerializer(serializers.ModelSerializer):
@@ -57,10 +73,30 @@ class JobOfferSerializer(serializers.ModelSerializer):
             "job",
             "job_title",
             "user",
+            "salary",
             "status",
             "created_at",
             "updated_at",
         ]
+
+        read_only_fields = [
+            'status',
+            'created_at',
+            'updated_at',
+        ]
+
+    def validate(self, attrs):
+        job = attrs.get('job', self.instance.job if self.instance else None)
+        salary = attrs.get('salary', self.instance.salary if self.instance else None)
+
+        if job and salary is not None:
+            if not job.min_salary <= salary <= job.max_salary:
+                raise serializers.ValidationError({
+                    'salary': f"Oylik {job.min_salary} va {job.max_salary} oralig'ida bo'lishi kerak."
+                })
+
+        return attrs
+
 
 
 class AcceptJobOfferSerializer(serializers.Serializer):

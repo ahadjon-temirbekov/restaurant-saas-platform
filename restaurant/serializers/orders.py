@@ -4,6 +4,7 @@ from restaurant.models import OrderItem,Order
 class OrderSerializer(serializers.ModelSerializer):
     restaurant_name = serializers.CharField(source='restaurant.name', read_only=True)
     table_name = serializers.CharField(source='table.name', read_only=True)
+    created_by_name = serializers.CharField(source='created_by.username', read_only=True)
 
     flash_sale_title = serializers.CharField(read_only=True)
     discount_amount = serializers.IntegerField(read_only=True)
@@ -16,6 +17,8 @@ class OrderSerializer(serializers.ModelSerializer):
             'restaurant_name',
             'table',
             'table_name',
+            'created_by',
+            'created_by_name',
             'complete',
             'total_price',
             'flash_sale_title',
@@ -28,6 +31,7 @@ class OrderSerializer(serializers.ModelSerializer):
 
 class OrderItemSerializer(serializers.ModelSerializer):
     product_name = serializers.CharField(source='product.name', read_only=True)
+    created_by_name = serializers.CharField(source='created_by.username', read_only=True)
 
     class Meta:
         model = OrderItem
@@ -36,6 +40,8 @@ class OrderItemSerializer(serializers.ModelSerializer):
             'order',
             'product',
             'product_name',
+            'created_by',
+            'created_by_name',
             'quantity',
             'price',
             'total_price',

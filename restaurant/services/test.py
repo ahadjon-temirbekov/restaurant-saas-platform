@@ -1,15 +1,16 @@
-n = int(input())
-numbers = []
-for i in range(1,n+1):
-    numbers.append(i)
+import sys
 
-for i in numbers:
-    for j in range(2, int(i ** 0.5) + 1):
-        if i % j == 0:
-            break
-    else:
-        for num in numbers:
-            if num % i == 0:
-                numbers.remove(num)
+input = sys.stdin.readline
 
-print(numbers)
+def main():
+    s = input().strip()
+    t = input().strip()
+
+    s_list = list(s)
+    t_list = list(t)
+
+    for i in range(len(s_list)):
+        for j in range(len(t_list)):
+            if s_list[i] != t_list[j]:
+                print(i,j)
+main()

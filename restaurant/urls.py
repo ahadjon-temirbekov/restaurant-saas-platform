@@ -29,6 +29,7 @@ urlpatterns = [
     path('order-confirm/',views.OrderConfirm.as_view(),name='order-confirm'),
     path('order-check/',views.OrderCheck.as_view(),name='order-check'),
     path('statistics/',views.Statistics.as_view(),name='statistics'),
+    path('available-users/',views.AvailableUsersView.as_view(),name='available-users'),
 
     path("ai/chat/", AIChatView.as_view(), name="ai-chat"),
 ]

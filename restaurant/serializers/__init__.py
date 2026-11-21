@@ -8,3 +8,4 @@ from .production import *
 from .kitchen import *
 from .promotions import *
 from .profile import *
+from .user import *

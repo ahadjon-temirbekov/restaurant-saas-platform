@@ -25,6 +25,13 @@ class Order(models.Model):
 
     class Meta:
         ordering = ["-created"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["restaurant", "table"],
+                condition=models.Q(complete=False),
+                name="unique_open_order_per_table"
+            )
+        ]
 
 
 class OrderItem(models.Model):
@@ -43,3 +50,12 @@ class OrderItem(models.Model):
 
     def __str__(self):
         return self.product.name
+
+    class Meta:
+        ordering = ["-created"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["order", "product"],
+                name="unique_order_product"
+            )
+        ]

@@ -6,6 +6,19 @@ class RestaurantSerializer(serializers.ModelSerializer):
         model = Restaurant
         fields = '__all__'
 
+class MyRestaurantSerializer(RestaurantSerializer):
+    role = serializers.SerializerMethodField()
+
+    def get_role(self, obj):
+        user = self.context['request'].user
+
+        if obj.user_id == user.id:
+            return "OWNER"
+
+        if obj.current_user_employees:
+            return "EMPLOYEE"
+
+        return None
 
 class TableSerializer(serializers.ModelSerializer):
     restaurant_name = serializers.CharField(source='restaurant.name', read_only=True)

@@ -176,7 +176,10 @@ DJOSER = {
     'USERNAME_RESET_CONFIRM_URL': 'username/reset/confirm/{uid}/{token}',
     'ACTIVATION_URL': 'activate/{uid}/{token}',
     'SEND_ACTIVATION_EMAIL': False,
-    'SERIALIZERS': {},
+    'SERIALIZERS': {
+        'user': 'restaurant.serializers.user.CustomUserSerializer',
+        'current_user': 'restaurant.serializers.user.CustomUserSerializer',
+    },
 }
 
 EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'
@@ -186,3 +189,4 @@ EMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")
 EMAIL_PORT = 587  #465
 EMAIL_USE_TLS = True
 
+FRONTEND_URL = "http://localhost:5173"

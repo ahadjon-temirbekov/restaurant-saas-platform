@@ -1,4 +1,4 @@
-from django.db import models
+from django.db import models, transaction
 from restaurant.models import Restaurant
 from django.contrib.auth.models import User
 from django.utils import timezone
@@ -22,8 +22,8 @@ class Job(models.Model):
 
 class Employee(models.Model):
     restaurant = models.ForeignKey(Restaurant,on_delete=models.CASCADE,related_name='employees')
-    job = models.ForeignKey(Job,on_delete=models.CASCADE,related_name='employees')
-    user = models.ForeignKey(User,on_delete=models.CASCADE,related_name='employees')
+    job = models.ForeignKey(Job,on_delete=models.PROTECT,related_name='employees')
+    user = models.ForeignKey(User,on_delete=models.PROTECT,related_name='employees')
     first_name = models.CharField(max_length=200)
     last_name = models.CharField(max_length=200,null=True, blank=True)
     year_of_birth = models.DateField(null=True, blank=True)
@@ -34,6 +34,12 @@ class Employee(models.Model):
     description = models.TextField(null=True, blank=True)
     status = models.BooleanField(default=True)
     hire_date = models.DateTimeField()
+    salary = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        null=False,
+        blank=False
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -42,6 +48,13 @@ class Employee(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["restaurant","user"],
+                condition=models.Q(status=True),
+                name="unique_restaurant_user"
+            )
+        ]
 
 
 class JobOffer(models.Model):
@@ -57,6 +70,11 @@ class JobOffer(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name='received_offers')
     status = models.CharField(max_length=10, choices=STATUS_CHOICES, default='PENDING')
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,help_text="Kiritgan oshpaz yoki menejer")
+    salary = models.DecimalField(
+        max_digits=14,
+        decimal_places=2,
+        help_text="Xodimga taklif qilingan oylik maosh"
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -66,30 +84,36 @@ class JobOffer(models.Model):
     def __str__(self):
         return f"{self.restaurant.name} -> {self.user.username}"
 
+    @transaction.atomic()
     def accept(self,employee_data):
-        if self.status != 'PENDING':
+        offer = JobOffer.objects.select_for_update().get(pk=self.pk)
+        if not offer.job or offer.restaurant_id != offer.job.restaurant_id:
+            raise  ValueError("restaurantlar togri kelmadi")
+        if offer.status != 'PENDING':
             raise ValueError("Faqat kutilayotgan takliflarni qabul qilish mumkin. ")
 
-        self.status = 'ACCEPTED'
-        self.save()
+        offer.status = 'ACCEPTED'
+        offer.save()
 
         employee = Employee.objects.create(
-            restaurant=self.restaurant,
-            job=self.job,
-            user=self.user,
-            first_name=employee_data.get("first_name",self.user.first_name),
-            last_name=employee_data.get("last_name",self.user.last_name),
+            restaurant=offer.restaurant,
+            job=offer.job,
+            user=offer.user,
+            first_name=employee_data.get("first_name",offer.user.first_name),
+            last_name=employee_data.get("last_name",offer.user.last_name),
             year_of_birth=employee_data['year_of_birth'],
             photo=employee_data.get('photo', None),
             phone=employee_data['phone'],
-            email=employee_data.get('email', self.user.email),
+            email=employee_data.get('email', offer.user.email),
             card_number=employee_data['card_number'],
             description=employee_data.get('description', ''),
+            salary=offer.salary,
             hire_date=timezone.now(),
             status=True,
         )
         return employee
 
+    @transaction.atomic()
     def reject(self):
         if self.status != 'PENDING':
             raise ValueError("Faqat kutilayotgan takliflarni rad etish mumkin.")
@@ -97,6 +121,7 @@ class JobOffer(models.Model):
         self.status = 'REJECTED'
         self.save()
 
+    @transaction.atomic()
     def cancel(self):
         if self.status != 'PENDING':
             raise ValueError("Faqat kutilayotgan takliflarni bekor qilish mumkin.")

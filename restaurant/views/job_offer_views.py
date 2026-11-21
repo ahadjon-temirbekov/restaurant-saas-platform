@@ -1,19 +1,41 @@
+
 from django.core.mail import send_mail
+from django.db import transaction
 from django.db.models import Q
 from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+from rest_framework.exceptions import ValidationError, PermissionDenied
 from django.conf import settings
-from restaurant.models import JobOffer, Restaurant, Job
+
+from restaurant.models import JobOffer
 from restaurant.serializers import JobOfferSerializer, AcceptJobOfferSerializer
+from django_filters import rest_framework as django_filters
+from rest_framework import filters
+from restaurant.filters import JobOfferFilter
+from restaurant.permissions import IsJobOfferOwner
+
 
 class JobOfferViewSet(viewsets.ModelViewSet):
     queryset = JobOffer.objects.all()
     serializer_class = JobOfferSerializer
-    permission_classes = [IsAuthenticated]
+    permission_classes = [IsAuthenticated, IsJobOfferOwner]
     parser_classes = (MultiPartParser, FormParser, JSONParser)
+
+    filter_backends = (
+        django_filters.DjangoFilterBackend,
+        filters.SearchFilter
+    )
+
+    filterset_class = JobOfferFilter
+
+    search_fields = [
+        "restaurant__name",
+        "job__title",
+        "user__username"
+    ]
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -25,12 +47,47 @@ class JobOfferViewSet(viewsets.ModelViewSet):
             return JobOffer.objects.none()
 
         return JobOffer.objects.filter(
-            Q(restaurant__user=user) | Q(user=user)
+            Q(restaurant__user=user) |
+            Q(user=user)
+        ).select_related(
+            "restaurant",
+            "job",
+            "user"
         ).distinct()
 
+    def get_serializer_class(self):
+        if self.action == "accept_offer":
+            return AcceptJobOfferSerializer
+
+        return JobOfferSerializer
+
+    # CREATE
+    @transaction.atomic
     def perform_create(self, serializer):
-        
+        restaurant = serializer.validated_data["restaurant"]
+        job = serializer.validated_data["job"]
+        recipient = serializer.validated_data["user"]
+
+        # Faqat restoran egasi taklif yuborishi mumkin
+        if restaurant.user_id != self.request.user.id:
+            raise PermissionDenied(
+                "Siz bu restoran egasi emassiz."
+            )
+
+        # Lavozim tanlangan restoranga tegishli bo'lishi kerak
+        if job.restaurant_id != restaurant.id:
+            raise ValidationError({
+                "job": "Bu lavozim tanlangan restoranga tegishli emas."
+            })
+
+        # O'ziga o'zi taklif yuborishni taqiqlash
+        if recipient.id == self.request.user.id:
+            raise ValidationError({
+                "user": "O'zingizga ish taklifi yubora olmaysiz."
+            })
+
         job_offer = serializer.save()
+
         user_email = job_offer.user.email
 
         if user_email:
@@ -38,6 +95,7 @@ class JobOfferViewSet(viewsets.ModelViewSet):
             job_title = job_offer.job.title
             job_min_salary = f"{job_offer.job.min_salary:,}"
             job_max_salary = f"{job_offer.job.max_salary:,}"
+            offer_salary = f"{job_offer.salary:,.0f}"
             user_name = job_offer.user.get_full_name() or job_offer.user.username
 
             FRONTEND_URL = "http://localhost:5173"
@@ -47,7 +105,11 @@ class JobOfferViewSet(viewsets.ModelViewSet):
 
             subject = f"✨ Ish Taklifi: {restaurant_name} jamoasiga qo'shiling!"
 
-            plain_message = f"Salom {user_name}! Sizga {restaurant_name} tomonidan '{job_title}' lavozimiga ish taklifi keldi."
+            plain_message = (
+                f"Salom {user_name}! Sizga {restaurant_name} tomonidan "
+                f"'{job_title}' lavozimiga ish taklifi keldi. "
+                f"Taklif qilinayotgan oylik: {offer_salary} UZS."
+            )
 
             html_message = f"""
             <!DOCTYPE html>
@@ -99,6 +161,14 @@ class JobOfferViewSet(viewsets.ModelViewSet):
                                                 <tr>
                                                     <td style="padding: 6px 0; color: #64748b; font-size: 14px;">💰 Maosh oralig'i:</td>
                                                     <td style="padding: 6px 0; color: #4ade80; font-size: 15px; font-weight: 700; text-align: right;">{job_min_salary} – {job_max_salary} UZS</td>
+                                                </tr>
+                                                <tr>
+                                                    <td style="padding: 10px 0; color: #64748b; font-size: 14px;">
+                                                        💰 Sizga taklif qilinayotgan oylik:
+                                                    </td>
+                                                    <td style="padding: 10px 0; color: #4ade80; font-size: 17px; font-weight: 800; text-align: right;">
+                                                        {offer_salary} UZS
+                                                    </td>
                                                 </tr>
                                             </table>
                                         </div>
@@ -154,54 +224,123 @@ class JobOfferViewSet(viewsets.ModelViewSet):
             except Exception as e:
                 print(f"Email yuborishda xatolik: {e}")
 
-    def get_serializer_class(self):
-        if self.action == "accept_offer":
-            return AcceptJobOfferSerializer
-        return JobOfferSerializer
-
-
-    @action(detail=True, methods=['post'], url_path='accept',serializer_class=AcceptJobOfferSerializer)
-    def accept_offer(self, request,pk=None):
+    # UPDATE
+    @transaction.atomic
+    def perform_update(self, serializer):
         offer = self.get_object()
 
-        if offer.user != request.user:
-            return Response({"detail": "Sizda bu taklifni qabul qilish huquqi yo'q. Bu taklif boshqa account egasi yuborilgan osha accountdan kiring."}, status=status.HTTP_403_FORBIDDEN)
+        restaurant = serializer.validated_data.get(
+            "restaurant", offer.restaurant
+        )
+        job = serializer.validated_data.get(
+            "job", offer.job
+        )
+        recipient = serializer.validated_data.get(
+            "user", offer.user
+        )
+
+        # Restoranni almashtirish mumkin emas
+        if restaurant.id != offer.restaurant_id:
+            raise ValidationError({
+                "restaurant": "Taklif restoranini almashtirib bo'lmaydi."
+            })
+
+        # Taklif oluvchisini almashtirish mumkin emas
+        if recipient.id != offer.user_id:
+            raise ValidationError({
+                "user": "Taklif oluvchisini almashtirib bo'lmaydi."
+            })
+
+        # Boshqa restoranning lavozimini tanlash mumkin emas
+        if job.restaurant_id != offer.restaurant_id:
+            raise ValidationError({
+                "job": "Bu lavozim ushbu restoranga tegishli emas."
+            })
+
+        serializer.save()
+
+    # ACCEPT
+    @transaction.atomic
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="accept",
+        serializer_class=AcceptJobOfferSerializer
+    )
+    def accept_offer(self, request, pk=None):
+        offer = self.get_object()
+
+        offer = JobOffer.objects.select_for_update().get(
+            pk=offer.pk
+        )
 
         serializer = AcceptJobOfferSerializer(data=request.data)
-        if serializer.is_valid():
-            try:
-                employee = offer.accept(employee_data = serializer.validated_data)
-                return Response({
-                    "message": "Taklif qabul qilindi va xodim profili yaratildi!",
-                    "employee_id": employee.id
-                }, status=status.HTTP_201_CREATED)
-            except ValueError as e:
-                return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-        return Response(serializer.errors, status=status.HTTP_400_BAD_REQUEST)
+        serializer.is_valid(raise_exception=True)
 
-    @action(detail=True, methods=['post'], url_path='reject')
-    def reject_offer(self, request,pk=None):
+        try:
+            employee = offer.accept(
+                employee_data=serializer.validated_data
+            )
+
+            return Response({
+                "message": "Taklif qabul qilindi va xodim profili yaratildi!",
+                "employee_id": employee.id
+            }, status=status.HTTP_201_CREATED)
+
+        except ValueError as e:
+            return Response(
+                {"detail": str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+    # REJECT
+    @transaction.atomic
+    @action(detail=True, methods=["post"], url_path="reject")
+    def reject_offer(self, request, pk=None):
         offer = self.get_object()
 
-        if offer.user != request.user:
-            return Response({"detail": "Sizda bu taklifni rad etish huquqi yo'q."}, status=status.HTTP_403_FORBIDDEN)
+        offer = JobOffer.objects.select_for_update().get(
+            pk=offer.pk
+        )
 
         try:
             offer.reject()
-            return Response({"message": "Taklif rad etildi."}, status=status.HTTP_200_OK)
-        except ValueError as e:
-            return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
 
-    @action(detail=True, methods=['post'], url_path='cancel',serializer_class=None)
-    def cancel(self,request,pk=None):
+            return Response({
+                "message": "Taklif rad etildi."
+            }, status=status.HTTP_200_OK)
+
+        except ValueError as e:
+            return Response(
+                {"detail": str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+    # CANCEL
+    @transaction.atomic
+    @action(
+        detail=True,
+        methods=["post"],
+        url_path="cancel",
+        serializer_class=None
+    )
+    def cancel(self, request, pk=None):
         offer = self.get_object()
 
-        if offer.restaurant.user != request.user:
-            return Response({"detail": "Sizda bu taklifni bekor qilish huquqi yo'q."}, status=status.HTTP_403_FORBIDDEN)
+        offer = JobOffer.objects.select_for_update().get(
+            pk=offer.pk
+        )
 
         try:
             offer.cancel()
-            return Response({"message": "Taklif bekor qilindi."}, status=status.HTTP_200_OK)
+
+            return Response({
+                "message": "Taklif bekor qilindi."
+            }, status=status.HTTP_200_OK)
+
         except ValueError as e:
-            return Response({"detail": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+            return Response(
+                {"detail": str(e)},
+                status=status.HTTP_400_BAD_REQUEST
+            )
