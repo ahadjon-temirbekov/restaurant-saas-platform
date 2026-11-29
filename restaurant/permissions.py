@@ -153,3 +153,19 @@ class IsCategoryOwner(permissions.BasePermission):
             ).exists()
 
         return False
+
+
+class IsProductOwner(permissions.BasePermission):
+    def has_object_permission(self, request, view, obj):
+        is_owner = obj.restaurant.user == request.user
+
+        if is_owner:
+            return True
+
+        if request.method in permissions.SAFE_METHODS:
+            return obj.restaurant.employees.filter(
+                user=request.user,
+                status=True
+            ).exists()
+
+        return False
