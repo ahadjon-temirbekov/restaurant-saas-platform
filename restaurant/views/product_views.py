@@ -1,6 +1,7 @@
+from django.db.models import Q
 from rest_framework import viewsets
 from rest_framework.permissions import IsAuthenticated
-
+from restaurant.permissions import IsCategoryOwner
 from restaurant.filters import CategoryFilter,ProductFilter
 from restaurant.models import Product, Category
 from restaurant.serializers import ProductSerializer,CategorySerializer
@@ -12,7 +13,7 @@ class CategoryViewSet(viewsets.ModelViewSet):
     queryset = Category.objects.all()
     serializer_class = CategorySerializer
 
-    permission_classes = [IsAuthenticated,]
+    permission_classes = [IsAuthenticated,IsCategoryOwner]
     filter_backends = (django_filters.DjangoFilterBackend, filters.SearchFilter)
     filterset_class = CategoryFilter
     search_fields = ["name"]
@@ -26,7 +27,13 @@ class CategoryViewSet(viewsets.ModelViewSet):
         if not user.is_authenticated:
             return Category.objects.none()
 
-        return Category.objects.filter(restaurant__user=user)
+        return Category.objects.filter(
+            Q(restaurant__user=user) |
+            Q(
+                restaurant__employees__user=user,
+                restaurant__employees__status=True,
+            )
+        ).distinct()
 
 class ProductViewSet(viewsets.ModelViewSet):
     queryset = Product.objects.all()
