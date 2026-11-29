@@ -1,0 +1,167 @@
+[33mcommit c17735de1dbc3e5a283ae91beb7d19177367a4c5[m[33m ([m[1;36mHEAD[m[33m -> [m[1;32mmain[m[33m, [m[1;31morigin/main[m[33m, [m[1;31morigin/HEAD[m[33m)[m
+Author: ahadjon-temirbekov <amazonserverbot@gmail.com>
+Date:   Sat Nov 21 16:47:17 2026 +0500
+
+    add permission
+
+[1mdiff --git a/config/settings.py b/config/settings.py[m
+[1mindex 5855972..ac88884 100644[m
+[1m--- a/config/settings.py[m
+[1m+++ b/config/settings.py[m
+[36m@@ -176,7 +176,10 @@[m [mDJOSER = {[m
+     'USERNAME_RESET_CONFIRM_URL': 'username/reset/confirm/{uid}/{token}',[m
+     'ACTIVATION_URL': 'activate/{uid}/{token}',[m
+     'SEND_ACTIVATION_EMAIL': False,[m
+[31m-    'SERIALIZERS': {},[m
+[32m+[m[32m    'SERIALIZERS': {[m
+[32m+[m[32m        'user': 'restaurant.serializers.user.CustomUserSerializer',[m
+[32m+[m[32m        'current_user': 'restaurant.serializers.user.CustomUserSerializer',[m
+[32m+[m[32m    },[m
+ }[m
+ [m
+ EMAIL_BACKEND = 'django.core.mail.backends.smtp.EmailBackend'[m
+[36m@@ -186,3 +189,4 @@[m [mEMAIL_HOST_PASSWORD = os.getenv("EMAIL_HOST_PASSWORD")[m
+ EMAIL_PORT = 587  #465[m
+ EMAIL_USE_TLS = True[m
+ [m
+[32m+[m[32mFRONTEND_URL = "http://localhost:5173"[m
+\ No newline at end of file[m
+[1mdiff --git a/frontend/src/pages/employee/Employee.jsx b/frontend/src/pages/employee/Employee.jsx[m
+[1mindex a044abc..ae628d1 100644[m
+[1m--- a/frontend/src/pages/employee/Employee.jsx[m
+[1m+++ b/frontend/src/pages/employee/Employee.jsx[m
+[36m@@ -1,22 +1,31 @@[m
+[31m-import React, { useCallback, useEffect, useState } from "react"[m
+[32m+[m[32mimport React, { useCallback, useEffect, useMemo, useRef, useState } from "react"[m
+[32m+[m[32mimport { createPortal } from "react-dom"[m
+ import API from "../../api"[m
+ import {[m
+     Users, Search, Eye, Pencil, Trash2, X, RefreshCw,[m
+     ChevronLeft, ChevronRight, Store, BriefcaseBusiness,[m
+     Mail, Phone, CalendarDays, CreditCard, UserRound,[m
+     Clock, CheckCircle2, XCircle, FileText, Hash,[m
+[31m-    Cake, ShieldCheck, Image as ImageIcon, Save, ArrowUpRight[m
+[32m+[m[32m    Cake, Save, AtSign, Camera, Copy, Check, Banknote[m
+ } from "lucide-react"[m
+ [m
+[32m+[m[32m// ─────────────────────────────────────────────────────────────[m
+[32m+[m[32m// KONSTANTALAR[m
+[32m+[m[32m// ─────────────────────────────────────────────────────────────[m
+[32m+[m
+[32m+[m[32m// Backend media fayllari (rasm) shu manzildan olinadi.[m
+[32m+[m[32m// Productionda buni .env ga chiqaring: import.meta.env.VITE_MEDIA_URL[m
+ const MEDIA_URL = "http://127.0.0.1:8000"[m
+ [m
+[31m-const fieldLabels = {[m
+[32m+[m[32m// Backend maydon nomi -> foydalanuvchiga ko'rinadigan label.[m
+[32m+[m[32mconst FIELD_LABELS = {[m
+     id: "Employee ID",[m
+[31m-    restaurant: "Restaurant ID",[m
+[31m-    restaurant_name: "Restaurant",[m
+[31m-    job: "Job ID",[m
+[32m+[m[32m    restaurant: "Restoran ID",[m
+[32m+[m[32m    restaurant_name: "Restoran",[m
+[32m+[m[32m    job: "Lavozim ID",[m
+     job_title: "Lavozim",[m
+     user: "User ID",[m
+[32m+[m[32m    user_username: "Login (username)", // yangi: akkauntning login nomi[m
+     first_name: "Ism",[m
+     last_name: "Familiya",[m
+     year_of_birth: "Tug‘ilgan sana",[m
+[36m@@ -24,6 +33,7 @@[m [mconst fieldLabels = {[m
+     phone: "Telefon raqami",[m
+     email: "Email manzili",[m
+     card_number: "Karta raqami",[m
+[32m+[m[32m    salary: "Oylik maoshi",[m
+     description: "O‘zi haqida",[m
+     status: "Ish holati",[m
+     hire_date: "Ishga kirgan sana",[m
+[36m@@ -31,112 +41,232 @@[m [mconst fieldLabels = {[m
+     updated_at: "Oxirgi yangilanish"[m
+ }[m
+ [m
+[31m-const editableFields = [[m
+[31m-    "first_name",[m
+[31m-    "last_name",[m
+[31m-    "year_of_birth",[m
+[31m-    "photo",[m
+[31m-    "phone",[m
+[31m-    "email",[m
+[31m-    "card_number",[m
+[31m-    "description",[m
+[31m-    "status",[m
+[31m-    "hire_date"[m
+[31m-][m
+[32m+[m[32mconst label = (key) => FIELD_LABELS[key] || key.replaceAll("_", " ")[m
+ [m
+[31m-const icons = {[m
+[31m-    restaurant_name: Store,[m
+[31m-    job_title: BriefcaseBusiness,[m
+[31m-    first_name: UserRound,[m
+[31m-    last_name: UserRound,[m
+[31m-    year_of_birth: Cake,[m
+[31m-    phone: Phone,[m
+[31m-    email: Mail,[m
+[31m-    card_number: CreditCard,[m
+[31m-    description: FileText,[m
+[31m-    status: ShieldCheck,[m
+[31m-    hire_date: CalendarDays,[m
+[31m-    created_at: Clock,[m
+[31m-    updated_at: RefreshCw,[m
+[31m-    restaurant: Store,[m
+[31m-    job: BriefcaseBusiness,[m
+[31m-    user: UserRound,[m
+[31m-    id: Hash[m
+[31m-}[m
+[32m+[m[32m// ─────────────────────────────────────────────────────────────[m
+[32m+[m[32m// YORDAMCHI FUNKSIYALAR (komponentdan tashqarida — har renderda qayta yaratilmaydi)[m
+[32m+[m[32m// ─────────────────────────────────────────────────────────────[m
+ [m
+[31m-const label = (key) => fieldLabels[key] || key.replaceAll("_", " ")[m
+[32m+[m[32m/**[m
+[32m+[m[32m * Sanani o'zbekcha formatlaydi.[m
+[32m+[m[32m * "YYYY-MM-DD" ko'rinishidagi qiymatni UTC deb parse qilsak, ba'zi timezone'larda[m
+[32m+[m[32m * kun bir kunga siljib ketadi. Shuning uchun tushlik vaqti (12:00) qo'shib olamiz.[m
+[32m+[m[32m */[m
+[32m+[m[32mconst UZ_MONTHS = [[m
+[32m+[m[32m    "yanvar", "fevral", "mart", "aprel", "may", "iyun",[m
+[32m+[m[32m    "iyul", "avgust", "sentabr", "oktabr", "noyabr", "dekabr"[m
+[32m+[m[32m][m
+ [m
+ const formatDate = (value, withTime = false) => {[m
+     if (!value) return "—"[m
+[32m+[m[32m    const dateOnly = typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value)[m
+[32m+[m[32m    const date = new Date(dateOnly ? `${value}T12:00:00` : value)[m
+[32m+[m[32m    if (Number.isNaN(date.getTime())) return String(value)[m
+[32m+[m
+[32m+[m[32m    // Intl.DateTimeFormat("uz-UZ") ba'zi brauzerlarda oy nomini "M10" deb qaytaradi,[m
+[32m+[m[32m    // shuning uchun oy nomlarini o'zimiz beramiz: "10 oktabr 1980".[m
+[32m+[m[32m    const pad = (n) => String(n).padStart(2, "0")[m
+[32m+[m[32m    const base = `${pad(date.getDate())} ${UZ_MONTHS[date.getMonth()]} ${date.getFullYear()}`[m
+[32m+[m[32m    return withTime ? `${base}, ${pad(date.getHours())}:${pad(date.getMinutes())}` : base[m
+[32m+[m[32m}[m
+ [m
+[31m-    const date = new Date(value)[m
+[31m-    if (Number.isNaN(date.getTime())) return value[m
+[32m+[m[32m/** ISO datetime -> <input type="datetime-local"> qiymati (lokal vaqt, "YYYY-MM-DDTHH:mm"). */[m
+[32m+[m[32mconst toDatetimeLocal = (value) => {[m
+[32m+[m[32m    if (!value) return ""[m
+[32m+[m[32m    const d = new Date(value)[m
+[32m+[m[32m    if (Number.isNaN(d.getTime())) return ""[m
+[32m+[m[32m    const pad = (n) => String(n).padStart(2, "0")[m
+[32m+[m[32m    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`[m
+[32m+[m[32m}[m
+ [m
+[31m-    return new Intl.DateTimeFormat("uz-UZ", {[m
+[31m-        year: "numeric",[m
+[31m-        month: "long",[m
+[31m-        day: "2-digit",[m
+[31m-        ...(withTime ? { hour: "2-digit", minute: "2-digit" } : {})[m
+[31m-    }).format(date)[m
+[32m+[m[32m/** Karta raqamini 4 tadan guruhlab ko'rsatadi: 7894 5612 3258 4159 6 */[m
+[32m+[m[32mconst formatCard = (value) =>[m
+[32m+[m[32m    value ? String(value).replace(/\D/g, "").replace(/(\d{4})(?=\d)/g, "$1 ") : "—"[m
+[32m+[m
+[32m+[m[32m/** Rasm yo'lini to'liq URL ga aylantiradi. */[m
+[32m+[m[32mconst photoUrl = (photo) => {[m
+[32m+[m
