@@ -1,6 +1,6 @@
 from rest_framework import serializers
 
-from models import Restaurant
+from models import Category
 from restaurant.models import Product,Category
 
 
@@ -48,15 +48,29 @@ class ProductSerializer(serializers.ModelSerializer):
         ]
 
     def validate(self, attrs):
-        restaurant = attrs.get('restaurant', self.instance.restaurant if self.instance else None)
-        category = attrs.get('category', self.instance.category if self.instance else None)
-        request = self.context.get('request')
+        request = self.context.get("request")
+
+        if not request or not request.user.is_authenticated:
+            raise serializers.ValidationError(
+                "Autentifikatsiyadan o'tish talab qilinadi."
+            )
+
+        restaurant = attrs.get("restaurant", self.instance.restaurant if self.instance else None)
+        category = attrs.get("category", self.instance.category if self.instance else None)
+
+        if restaurant is None:
+            raise serializers.ValidationError({
+                'restaurant': "Restaurant tanlanishi kerak."
+            })
 
         if restaurant.user_id != request.user.id:
-            raise serializers.ValidationError("Faqat o'z restoraningizga kategoriya qo'sha olasiz.")
+            raise serializers.ValidationError({
+                'restaurant': "Bu restoran sizga tegishli emas."
+            })
 
-        if restaurant.id != category.restaurant.id:
-            raise serializers.ValidationError("Category va Product boshqa boshqa restaurantiki qo'sha olmaysiz.")
+        if category and category.restaurant_id != restaurant.id:
+            raise serializers.ValidationError({
+                'category': "Kategoriya tanlangan restoranga tegishli emas."
+            })
 
         return attrs
-
