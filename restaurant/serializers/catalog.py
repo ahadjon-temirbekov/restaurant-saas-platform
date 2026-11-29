@@ -1,4 +1,6 @@
 from rest_framework import serializers
+
+from models import Restaurant
 from restaurant.models import Product,Category
 
 
@@ -44,3 +46,17 @@ class ProductSerializer(serializers.ModelSerializer):
             'created_at',
             'updated_at',
         ]
+
+    def validate(self, attrs):
+        restaurant = attrs.get('restaurant', self.instance.restaurant if self.instance else None)
+        category = attrs.get('category', self.instance.category if self.instance else None)
+        request = self.context.get('request')
+
+        if restaurant.user_id != request.user.id:
+            raise serializers.ValidationError("Faqat o'z restoraningizga kategoriya qo'sha olasiz.")
+
+        if restaurant.id != category.restaurant.id:
+            raise serializers.ValidationError("Category va Product boshqa boshqa restaurantiki qo'sha olmaysiz.")
+
+        return attrs
+
