@@ -42,7 +42,7 @@ class ProductViewSet(viewsets.ModelViewSet):
     permission_classes = [IsAuthenticated,IsProductOwner]
     filter_backends = (django_filters.DjangoFilterBackend,filters.SearchFilter)
     filterset_class = ProductFilter
-    search_fields = ["restaurant__name","category_name","name","description","price"]
+    search_fields = ["restaurant__name","category__name","name","description","price"]
 
     def perform_create(self, serializer):
         serializer.save(created_by=self.request.user)
@@ -62,13 +62,3 @@ class ProductViewSet(viewsets.ModelViewSet):
                 restaurant__employees__status=True,
             )
         ).distinct()
-
-    def list(self, request, *args, **kwargs):
-        category = request.query_params.get('category', None)
-        restaurant = request.query_params.get('restaurant', None)
-        if category and restaurant:
-            products = Product.objects.filter(category=category, restaurant=restaurant)
-            page = self.paginate_queryset(products)
-            serializer = ProductSerializer(page, many=True)
-            return self.get_paginated_response(serializer.data)
-        return super().list(request, *args, **kwargs)
