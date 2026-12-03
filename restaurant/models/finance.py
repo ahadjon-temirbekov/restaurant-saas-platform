@@ -1,8 +1,11 @@
 from django.db import models
+
 from .core import Restaurant
 from django.utils import timezone
 from django.contrib.auth.models import  User
 from django.core.validators import MinValueValidator, MaxValueValidator
+
+from django.core.exceptions import ValidationError
 
 class Debt(models.Model):
     restaurant = models.ForeignKey(Restaurant,on_delete=models.CASCADE,related_name='debts')
@@ -20,6 +23,29 @@ class Debt(models.Model):
     status = models.BooleanField(default=False)
     is_notified = models.BooleanField(default=False)
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,help_text="Kiritgan oshpaz yoki menejer")
+
+    def clean(self):
+        super().clean()
+
+        if self.restaurant_id is None or self.order is None or self.amount is None or self.paid_amount is None:
+            raise ValidationError("order and restaurant_id are required")
+
+        if self.restaurant_id != self.order.restaurant_id:
+            raise ValidationError("restaurant_id and order are not belong to same restaurant")
+
+        if self.amount > 0:
+            raise ValidationError("The quantity cannot be zero; it must be greater than zero.")
+
+        if not (self.paid_amount < self.amount):
+            raise ValidationError("The amount cannot be less than the amount of the paid order.")
+
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
+
+
+
 
     def __str__(self):
         return self.full_name
