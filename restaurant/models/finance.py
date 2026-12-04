@@ -66,7 +66,7 @@ class Debt(models.Model):
 class FlashSale(models.Model):
     restaurant = models.ForeignKey(Restaurant,on_delete=models.CASCADE,related_name='flash_sales')
     title = models.CharField(max_length=150)
-    discount_percent = models.PositiveSmallIntegerField(validators=[MinValueValidator(0), MaxValueValidator(100)])
+    discount_percent = models.PositiveSmallIntegerField(validators=[MinValueValidator(1), MaxValueValidator(100)])
     min_order_amount = models.DecimalField(max_digits=12,decimal_places=2,validators=[MinValueValidator(0)])
     start_time = models.DateTimeField()
     end_time = models.DateTimeField()
@@ -85,6 +85,10 @@ class FlashSale(models.Model):
 
         if self.start_time >= self.end_time:
             raise ValidationError("Start time must be earlier than end time.")
+
+    def save(self,*args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
 
     def is_active(self):
         now = timezone.now()
