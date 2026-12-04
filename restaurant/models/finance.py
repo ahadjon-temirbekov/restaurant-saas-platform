@@ -74,6 +74,18 @@ class FlashSale(models.Model):
     active = models.BooleanField(default=True)
     created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True,help_text="Kiritgan oshpaz yoki menejer")
 
+    def clean(self):
+        super().clean()
+
+        if self.start_time is None:
+            raise ValidationError("Start time cannot be null.")
+
+        if self.end_time is None:
+            raise ValidationError("End time cannot be null.")
+
+        if self.start_time >= self.end_time:
+            raise ValidationError("Start time must be earlier than end time.")
+
     def is_active(self):
         now = timezone.now()
 
