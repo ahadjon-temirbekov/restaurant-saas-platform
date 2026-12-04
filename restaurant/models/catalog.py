@@ -26,14 +26,25 @@ class Product(models.Model):
 
     def clean(self):
         super().clean()
-        if self.restaurant_id is None or self.category_id is None or self.price is None:
-            raise ValidationError("Category and Restaurant are required")
+        errors = {}
 
-        if self.category.restaurant_id != self.restaurant_id:
-            raise ValidationError("Category and Restaurant are not belong to same category")
+        if self.restaurant_id is None :
+            errors["restaurant"] = "Restaurant is required."
 
-        if self.price <= 0:
-            raise ValidationError("Price must be greater than 0")
+        if self.price is not None and self.price <= 0:
+            errors["price"]  = "Price must be greater than 0."
+
+        if (
+            self.category_id is not None
+            and self.restaurant_id is not None
+            and self.category.restaurant_id != self.restaurant_id
+        ):
+            errors["category"] = "Category must belong to the selected restaurant."
+
+        if errors:
+            raise ValidationError(errors)
+
+
 
     def save(self, *args, **kwargs):
         self.full_clean()

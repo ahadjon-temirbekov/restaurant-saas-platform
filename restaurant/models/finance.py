@@ -9,7 +9,7 @@ from django.core.exceptions import ValidationError
 
 class Debt(models.Model):
     restaurant = models.ForeignKey(Restaurant,on_delete=models.CASCADE,related_name='debts')
-    order = models.ForeignKey("restaurant.Order",on_delete=models.CASCADE,related_name='debts')
+    order = models.ForeignKey("restaurant.Order",on_delete=models.PROTECT,related_name='debts')
     full_name = models.CharField(max_length=200)
     phone = models.CharField(max_length=200)
     jshshir = models.CharField(max_length=20, null=True, blank=True)
@@ -26,18 +26,26 @@ class Debt(models.Model):
 
     def clean(self):
         super().clean()
-
-        if self.restaurant_id is None or self.order is None or self.amount is None or self.paid_amount is None:
-            raise ValidationError("order and restaurant_id are required")
+        errors = {}
+        if not self.restaurant_id or not self.order_id:
+            raise ValidationError("Restoran va buyurtma tanlanishi shart.")
 
         if self.restaurant_id != self.order.restaurant_id:
-            raise ValidationError("restaurant_id and order are not belong to same restaurant")
+            errors["order"] = "Tanlangan buyurtma ushbu restoranga tegishli emas."
 
-        if self.amount > 0:
-            raise ValidationError("The quantity cannot be zero; it must be greater than zero.")
+        if self.amount is not None and self.amount <= 0:
+            errors["amount"] = "Qarz summasi 0 dan katta bo'lishi shart."
 
-        if not (self.paid_amount < self.amount):
-            raise ValidationError("The amount cannot be less than the amount of the paid order.")
+        if self.paid_amount is not None:
+            if self.paid_amount < 0:
+                errors["paid_amount"] = "To'langan summa manfiy bo'lishi mumkin emas."
+
+            elif self.amount is not None and self.paid_amount > self.amount:
+                errors["paid_amount"] = "To'langan summa umumiy qarzdan katta bo'lishi mumkin emas."
+
+        if errors:
+            raise ValidationError(errors)
+
 
 
     def save(self, *args, **kwargs):
@@ -53,8 +61,6 @@ class Debt(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
-
-
 
 
 class FlashSale(models.Model):

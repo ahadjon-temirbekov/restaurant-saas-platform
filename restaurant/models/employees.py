@@ -14,12 +14,19 @@ class Job(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
 
     def clean(self):
+        errors = {}
         super().clean()
-        if not self.min_salary > 0 and not self.max_salary > 0:
-            pass
+        if self.min_salary < 0:
+            errors["min_salary"] = "min_salary must be greater than 0"
+
+        if self.max_salary < 0:
+            errors["max_salary"] = "max_salary must be greater than 0"
 
         if not self.min_salary < self.max_salary:
-            raise ValueError("min_salary and max_salary should be different")
+            errors["min_salary_and_max_salary"] = "min_salary and max_salary should be different"
+
+        if self.min_salary == self.max_salary:
+            errors["min_salary_and_max_salary"] = "min_salary and max_salary should not be equal"
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -60,14 +67,14 @@ class Employee(models.Model):
 
     def clean(self):
         super().clean()
-        if self.restaurant_id is None or self.job is None:
+        if self.restaurant_id is None or self.job_id is None:
             raise ValidationError("restaurant_id and job are required")
 
         if self.job.restaurant_id != self.restaurant_id:
-            raise ValueError("restaurant_id and job are not belong to same restaurant")
+            raise ValidationError("restaurant_id and job are not belong to same restaurant")
 
-        if self.salary > 0 and not (self.job.min_salary <= self.salary <= self.job.max_salary):
-            raise ValueError("min_salary and max_salary are not equal")
+        if not self.salary > 0 and not (self.job.min_salary <= self.salary <= self.job.max_salary):
+            raise ValidationError("min_salary and max_salary are not equal")
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -107,14 +114,14 @@ class JobOffer(models.Model):
 
     def clean(self):
         super().clean()
-        if self.job is None or self.restaurant_id is None or self.salary is None:
+        if self.job_id is None or self.restaurant_id is None or self.salary is None:
             raise ValidationError("job and restaurant_id and salary are required")
 
         if self.job.restaurant_id != self.restaurant_id:
-            raise ValueError("restaurant_id and job are not belong to same restaurant")
+            raise ValidationError("restaurant_id and job are not belong to same restaurant")
 
         if not (self.job.min_salary <= self.salary <= self.job.max_salary):
-            raise ValueError("min_salary and max_salary are not equal")
+            raise ValidationError("min_salary and max_salary are not equal")
 
     def save(self, *args, **kwargs):
         self.full_clean()
@@ -191,8 +198,8 @@ class WorkSchedule(models.Model):
                     "end_time": "Tugash vaqti boshlanish vaqtidan keyin bo'lishi kerak."
                 })
 
-        if self.restaurant and self.employee:
-            if self.employee.restaurant != self.restaurant:
+        if self.restaurant_id and self.employee_id:
+            if self.employee.restaurant_id != self.restaurant_id:
                 raise ValidationError({
                     "employee": "Xodim tanlangan restoranga tegishli emas."
                 })
