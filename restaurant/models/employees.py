@@ -28,6 +28,9 @@ class Job(models.Model):
         if self.min_salary == self.max_salary:
             errors["min_salary_and_max_salary"] = "min_salary and max_salary should not be equal"
 
+        if errors:
+            raise ValidationError(errors)
+
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
@@ -73,8 +76,11 @@ class Employee(models.Model):
         if self.job.restaurant_id != self.restaurant_id:
             raise ValidationError("restaurant_id and job are not belong to same restaurant")
 
-        if not self.salary > 0 and not (self.job.min_salary <= self.salary <= self.job.max_salary):
-            raise ValidationError("min_salary and max_salary are not equal")
+        if not self.salary > 0 :
+            raise ValidationError("salary must be greater than 0")
+
+        if not (self.job.min_salary <= self.salary <= self.job.max_salary):
+            raise ValidationError("The salary must be within the range of min_salary and max_salary.")
 
     def save(self, *args, **kwargs):
         self.full_clean()
