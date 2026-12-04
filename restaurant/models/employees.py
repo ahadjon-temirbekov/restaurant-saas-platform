@@ -16,10 +16,10 @@ class Job(models.Model):
     def clean(self):
         errors = {}
         super().clean()
-        if self.min_salary < 0:
+        if self.min_salary <= 0:
             errors["min_salary"] = "min_salary must be greater than 0"
 
-        if self.max_salary < 0:
+        if self.max_salary <= 0:
             errors["max_salary"] = "max_salary must be greater than 0"
 
         if not self.min_salary < self.max_salary:
@@ -123,12 +123,13 @@ class JobOffer(models.Model):
         if self.job.restaurant_id != self.restaurant_id:
             raise ValidationError("restaurant_id and job are not belong to same restaurant")
 
-        if self.salary < 0:
+        if self.salary <= 0:
             raise ValidationError("The salary must be greater than 0.")
 
         if not (self.job.min_salary <= self.salary <= self.job.max_salary):
-            raise ValidationError("min_salary and max_salary are not equal")
-
+            raise ValidationError(
+                f"Salary must be between {self.job.min_salary} and {self.job.max_salary}."
+            )
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
