@@ -1,6 +1,5 @@
 from decimal import Decimal
 
-from models import Product
 from restaurant.models import Restaurant,Product
 from django.contrib.auth.models import User
 from django.db import models
