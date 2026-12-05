@@ -1,7 +1,10 @@
 from decimal import Decimal
+
+from models import Product
 from restaurant.models import Restaurant,Product
 from django.contrib.auth.models import User
 from django.db import models
+from django.core.exceptions import ValidationError
 
 class Ingredient(models.Model):
     class UnitChoices(models.TextChoices):
@@ -27,6 +30,30 @@ class Ingredient(models.Model):
         verbose_name = "Ingredient (Ombor)"
         verbose_name_plural = "Ingredient (Ombor)"
 
+    def clean(self):
+        errors = {}
+
+        if self.name:
+            self.name = self.name.strip()
+
+            if self.restaurant_id and Ingredient.objects.filter(
+                    restaurant_id=self.restaurant_id,
+                    name__iexact=self.name
+            ).exclude(pk=self.pk).exists():
+                errors['name'] = "Bu ingredient ushbu restoranda mavjud."
+
+        if self.stock_quantity is not None and self.stock_quantity < 0:
+            errors['stock_quantity'] = "Ombordagi miqdor manfiy bo'lishi mumkin emas."
+
+        if self.min_stock_alert is not None and self.min_stock_alert < 0:
+            errors['min_stock_alert'] = "Minimal qoldiq manfiy bo'lishi mumkin emas."
+
+        if self.cost_per_unit is not None and self.cost_per_unit < 0:
+            errors['cost_per_unit'] = "Birlik narxi manfiy bo'lishi mumkin emas."
+
+        if errors:
+            raise ValidationError(errors)
+
     def __str__(self):
         return f"{self.name} — {self.stock_quantity} {self.get_unit_display()}"
 
@@ -45,6 +72,29 @@ class RecipeItem(models.Model):
         unique_together = ['restaurant', 'product', 'ingredient']
         verbose_name = 'Texnologik karta elementi'
         verbose_name_plural = 'Texnologik kartalar'
+
+    def clean(self):
+        super().clean()
+        if self.restaurant_id is None:
+            raise ValidationError("You need to enter the restaurant_id. ")
+
+        if self.product_id is None:
+            raise ValidationError("You need to enter the product_id. ")
+
+        if self.ingredient_id is None:
+            raise ValidationError("You need to enter the ingredient_id. ")
+
+        if not (self.restaurant_id == self.product.restaurant_id == self.ingredient.restaurant_id):
+            raise ValidationError("The product and ingredient must belong to the same restaurant.")
+
+        if self.quantity_required is None:
+            raise ValidationError("The required quantity must not be 'none'.")
+
+        if self.quantity_required <= 0:
+            raise ValidationError("The required quantity must be greater than 0")
+
+
+
 
     def __str__(self):
         return f"{self.product.name} -> {self.ingredient.name}: {self.quantity_required} {self.ingredient.unit}"
