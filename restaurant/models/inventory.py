@@ -25,21 +25,31 @@ class Ingredient(models.Model):
     updated_at = models.DateTimeField(auto_now=True,null=True)
 
     class Meta:
-        unique_together = ["restaurant", "name"]
+        constraints = [
+            models.UniqueConstraint(
+                fields= ["restaurant", "name"],
+                name="unique_ingredient_per_restaurant",
+            )
+        ]
         verbose_name = "Ingredient (Ombor)"
         verbose_name_plural = "Ingredient (Ombor)"
 
     def clean(self):
+        super().clean()
         errors = {}
 
         if self.name:
             self.name = self.name.strip()
 
-            if self.restaurant_id and Ingredient.objects.filter(
-                    restaurant_id=self.restaurant_id,
-                    name__iexact=self.name
-            ).exclude(pk=self.pk).exists():
-                errors['name'] = "Bu ingredient ushbu restoranda mavjud."
+            if self.restaurant_id and (
+                    Ingredient.objects.filter(
+                        restaurant_id=self.restaurant_id,
+                        name__iexact=self.name,
+                    )
+                            .exclude(pk=self.pk)
+                            .exists()
+            ):
+                errors["name"] = "Bu ingredient ushbu restoranda mavjud."
 
         if self.stock_quantity is not None and self.stock_quantity < 0:
             errors['stock_quantity'] = "Ombordagi miqdor manfiy bo'lishi mumkin emas."
