@@ -38,7 +38,9 @@ class Ingredient(models.Model):
         super().clean()
         errors = {}
 
-        if self.name:
+        if not self.name or not self.name.strip():
+            errors["name"] = "Ingredient nomi bo'sh bo'lishi mumkin emas."
+        else:
             self.name = self.name.strip()
 
             if self.restaurant_id and (
@@ -52,13 +54,13 @@ class Ingredient(models.Model):
                 errors["name"] = "Bu ingredient ushbu restoranda mavjud."
 
         if self.stock_quantity is not None and self.stock_quantity < 0:
-            errors['stock_quantity'] = "Ombordagi miqdor manfiy bo'lishi mumkin emas."
+            errors["stock_quantity"] = "Ombordagi miqdor manfiy bo'lishi mumkin emas."
 
         if self.min_stock_alert is not None and self.min_stock_alert < 0:
-            errors['min_stock_alert'] = "Minimal qoldiq manfiy bo'lishi mumkin emas."
+            errors["min_stock_alert"] = "Minimal qoldiq manfiy bo'lishi mumkin emas."
 
         if self.cost_per_unit is not None and self.cost_per_unit < 0:
-            errors['cost_per_unit'] = "Birlik narxi manfiy bo'lishi mumkin emas."
+            errors["cost_per_unit"] = "Birlik narxi manfiy bo'lishi mumkin emas."
 
         if errors:
             raise ValidationError(errors)
