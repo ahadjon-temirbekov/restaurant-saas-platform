@@ -70,20 +70,48 @@ class Ingredient(models.Model):
 
 
 class RecipeItem(models.Model):
-    restaurant = models.ForeignKey(Restaurant,on_delete=models.CASCADE,related_name='recipe_items')
-    product = models.ForeignKey(Product,on_delete=models.CASCADE,related_name='recipe_items',help_text="Qaysi tayyor taomga tegishliligi")
-    ingredient = models.ForeignKey(Ingredient,on_delete=models.PROTECT,related_name='recipe_items',help_text="Ishlatiladigan masalliq (Ingredient)")
-    quantity_required = models.DecimalField(max_digits=10,decimal_places=3,help_text="masalan 1 kg osh tayyorlash uchun ketadigan product turi")
-    created_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, help_text="Kiritgan oshpaz yoki menejer")
-    notes = models.TextField(blank=True, null=True, help_text="Izoh",default="")
-    created_at = models.DateTimeField(auto_now_add=True,null=True)
-    updated_at = models.DateTimeField(auto_now=True,null=True)
+    restaurant = models.ForeignKey(
+        Restaurant,
+        on_delete=models.CASCADE,
+        related_name='recipe_items'
+    )
+    product = models.ForeignKey(
+        Product,
+        on_delete=models.CASCADE,
+        related_name='recipe_items',
+        help_text="Qaysi tayyor taomga tegishliligi"
+    )
+    ingredient = models.ForeignKey(
+        Ingredient,
+        on_delete=models.PROTECT,
+        related_name='recipe_items',
+        help_text="Ishlatiladigan masalliq (Ingredient)"
+    )
+    quantity_required = models.DecimalField(
+        max_digits=10,
+        decimal_places=3,
+        help_text="Taom tayyorlash uchun kerak bo'ladigan masalliq miqdori"
+    )
+    created_by = models.ForeignKey(
+        User,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        help_text="Kiritgan oshpaz yoki menejer"
+    )
+    notes = models.TextField(blank=True, null=True, default="", help_text="Izoh")
+    created_at = models.DateTimeField(auto_now_add=True, null=True)
+    updated_at = models.DateTimeField(auto_now=True, null=True)
 
     class Meta:
         constraints = [
             models.UniqueConstraint(
                 fields=['restaurant', 'product', 'ingredient'],
                 name="unique_recipe_item_per_restaurant"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(quantity_required__gt=0),
+                name="recipe_item_quantity_must_be_positive"
             )
         ]
         verbose_name = 'Texnologik karta elementi'
@@ -92,36 +120,41 @@ class RecipeItem(models.Model):
     def clean(self):
         super().clean()
         errors = {}
+
         if self.restaurant_id is None:
-            errors["restaurant_id"] = "You need to enter the restaurant_id."
+            errors["restaurant"] = "Restaurant tanlanishi shart."
 
         if self.product_id is None:
-            errors["product_id"] = "You need to enter the product_id."
+            errors["product"] = "Product tanlanishi shart."
 
         if self.ingredient_id is None:
-            errors["ingredient_id"] = "You need to enter the ingredient_id."
+            errors["ingredient"] = "Ingredient tanlanishi shart."
 
-        if not (self.restaurant_id == self.product.restaurant_id == self.ingredient.restaurant_id):
-            errors["non_field_errors"] = "The product and ingredient must belong to the same restaurant."
+        if self.restaurant_id and self.product_id and self.ingredient_id:
+            if not (
+                self.restaurant_id == self.product.restaurant_id == self.ingredient.restaurant_id
+            ):
+                errors["non_field_errors"] = (
+                    "Product va Ingredient bir xil restoranga tegishli bo'lishi kerak."
+                )
 
         if self.quantity_required is None:
-            errors["quantity_required"] = "The required quantity must not be 'none'."
-
+            errors["quantity_required"] = "Kerakli miqdor kiritilishi shart."
         elif self.quantity_required <= 0:
-            errors["quantity_required"] = "The required quantity must be greater than 0"
+            errors["quantity_required"] = "Kerakli miqdor 0 dan katta bo'lishi kerak."
 
         if errors:
             raise ValidationError(errors)
 
-
-
-
     def __str__(self):
-        return f"{self.product.name} -> {self.ingredient.name}: {self.quantity_required} {self.ingredient.unit}"
-
+        return (
+            f"{self.product.name} -> {self.ingredient.name}: "
+            f"{self.quantity_required} {self.ingredient.unit}"
+        )
 
     @property
     def calculated_cost(self) -> Decimal:
-        if self.ingredient and self.ingredient.cost_per_unit:
-            return self.quantity_required * self.ingredient.cost_per_unit
-        return Decimal('0.00')
+        if not self.ingredient_id or self.quantity_required is None:
+            return Decimal("0.00")
+
+        return self.quantity_required * self.ingredient.cost_per_unit
