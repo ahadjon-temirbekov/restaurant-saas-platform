@@ -1,8 +1,7 @@
-from models import Order, Restaurant
 from restaurant.models import Product, Restaurant, Order, OrderItem
 from django.db import models
 from django.contrib.auth.models import User
-
+from django.core.exceptions import ValidationError
 
 class KitchenStatus(models.TextChoices):
     PENDING = "pending", "Kutilmoqda"
@@ -27,6 +26,7 @@ class KitchenTicket(models.Model):
     def clean(self):
         super().clean()
         errors = {}
+
         if self.restaurant_id is None:
             errors["restaurant_id"] = "restaurantni kiritish kere"
 
@@ -35,17 +35,19 @@ class KitchenTicket(models.Model):
 
         if self.restaurant_id and self.order_id:
             if self.restaurant_id != self.order.restaurant_id:
-                errors["restaurant_id_teng_emas"] = "orderni restauranti bilan tanlangan restaurant bir xil emas"
+                errors["restaurant"] = "orderni restauranti bilan tanlangan restaurant bir xil emas"
 
         if self.created_by is None:
             errors["created_by"] = "created_byni kiritish kere"
 
         if self.created_by and self.restaurant:
-            if not (self.created_by == self.restaurant.user ) and not (self.created_by in self.restaurant.employees.user ):
+
+            if not (self.created_by == self.restaurant.user ) and not self.restaurant.employees.filter(user=self.created_by,status=True).exists():
                 errors["created_by"] = "sizga mumkin emas"
 
-        
 
+        if errors:
+            raise ValidationError(errors)
 
 
     def __str__(self):
