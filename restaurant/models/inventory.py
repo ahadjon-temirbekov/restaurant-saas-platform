@@ -80,29 +80,35 @@ class RecipeItem(models.Model):
     updated_at = models.DateTimeField(auto_now=True,null=True)
 
     class Meta:
-        unique_together = ['restaurant', 'product', 'ingredient']
+        constraints = [
+            models.UniqueConstraint(
+                fields=['restaurant', 'product', 'ingredient'],
+                name="unique_recipe_item_per_restaurant"
+            )
+        ]
         verbose_name = 'Texnologik karta elementi'
         verbose_name_plural = 'Texnologik kartalar'
 
     def clean(self):
         super().clean()
+        errors = {}
         if self.restaurant_id is None:
-            raise ValidationError("You need to enter the restaurant_id. ")
+            errors["restaurant_id"] = "You need to enter the restaurant_id."
 
         if self.product_id is None:
-            raise ValidationError("You need to enter the product_id. ")
+            errors["product_id"] = "You need to enter the product_id."
 
         if self.ingredient_id is None:
-            raise ValidationError("You need to enter the ingredient_id. ")
+            errors["ingredient_id"] = "You need to enter the ingredient_id."
 
         if not (self.restaurant_id == self.product.restaurant_id == self.ingredient.restaurant_id):
             raise ValidationError("The product and ingredient must belong to the same restaurant.")
 
         if self.quantity_required is None:
-            raise ValidationError("The required quantity must not be 'none'.")
+            errors["quantity_required"] = "The required quantity must not be 'none'."
 
         if self.quantity_required <= 0:
-            raise ValidationError("The required quantity must be greater than 0")
+            errors["quantity_required"] = "The required quantity must be greater than 0"
 
 
 
