@@ -1,3 +1,4 @@
+from models import Order, Restaurant
 from restaurant.models import Product, Restaurant, Order, OrderItem
 from django.db import models
 from django.contrib.auth.models import User
@@ -22,6 +23,30 @@ class KitchenTicket(models.Model):
 
     class Meta:
         ordering = ["-created_at"]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.restaurant_id is None:
+            errors["restaurant_id"] = "restaurantni kiritish kere"
+
+        if self.order_id is None:
+            errors["order_id"] = "orderni kiritish kere"
+
+        if self.restaurant_id and self.order_id:
+            if self.restaurant_id != self.order.restaurant_id:
+                errors["restaurant_id_teng_emas"] = "orderni restauranti bilan tanlangan restaurant bir xil emas"
+
+        if self.created_by is None:
+            errors["created_by"] = "created_byni kiritish kere"
+
+        if self.created_by and self.restaurant:
+            if not (self.created_by == self.restaurant.user ) and not (self.created_by in self.restaurant.employees.user ):
+                errors["created_by"] = "sizga mumkin emas"
+
+        
+
+
 
     def __str__(self):
         return f"Kitchen ticket #{self.id}"
