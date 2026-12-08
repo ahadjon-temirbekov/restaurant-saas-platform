@@ -102,13 +102,16 @@ class RecipeItem(models.Model):
             errors["ingredient_id"] = "You need to enter the ingredient_id."
 
         if not (self.restaurant_id == self.product.restaurant_id == self.ingredient.restaurant_id):
-            raise ValidationError("The product and ingredient must belong to the same restaurant.")
+            errors["non_field_errors"] = "The product and ingredient must belong to the same restaurant."
 
         if self.quantity_required is None:
             errors["quantity_required"] = "The required quantity must not be 'none'."
 
-        if self.quantity_required <= 0:
+        elif self.quantity_required <= 0:
             errors["quantity_required"] = "The required quantity must be greater than 0"
+
+        if errors:
+            raise ValidationError(errors)
 
 
 
