@@ -24,25 +24,25 @@ class Order(models.Model):
         errors = {}
 
         if self.restaurant_id is None:
-            errors["restaurant"] = "restaurantni kiritish kere"
+            errors["restaurant"] = "Restaurant is required."
 
         if self.table_id is None:
-            errors["table"] = "tableni kiritish kere"
+            errors["table"] = "Table is required."
 
         if self.table_id and self.restaurant_id:
             if self.table.restaurant_id != self.restaurant_id:
-                errors["restaurant"] = "restaurantlar bir xil emas"
+                errors["restaurant"] = "The restaurant does not match."
 
         if self.created_by_id is None:
-            errors["created_by_id"] = "created_byni kiritish kere"
+            errors["created_by_id"] = "Created by is required."
 
         if self.created_by_id and self.restaurant_id:
-            if not (self.created_by_id == self.restaurant.user_id) and not self.restaurant.employees.filter(user=self.created_by,status=True).exists():
-                errors["created_by"] = "sizga mumkin emas"
+            if not (self.created_by_id == self.restaurant.user_id) and not self.restaurant.employees.filter(
+                    user=self.created_by, status=True).exists():
+                errors["created_by"] = "You do not have permission to perform this action."
 
         if errors:
             raise ValidationError(errors)
-
 
 
     class Meta:
