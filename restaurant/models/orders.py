@@ -81,7 +81,7 @@ class OrderItem(models.Model):
 
         if self.order_id and self.product_id:
             if self.order.restaurant_id != self.product.restaurant_id:
-                errors["restaurant"] = "The restaurant does not match."
+                errors["product"] = "The product must belong to the same restaurant as the order."
 
         if self.quantity is None:
             errors["quantity"] = "Quantity is required."
@@ -92,11 +92,11 @@ class OrderItem(models.Model):
         if self.price is None:
             errors["price"] = "Price is required."
 
-        if self.price and self.price < 0:
-            errors["price"] = "The price must be greater than 0."
+        if self.price is not None and self.price < 0:
+            errors["price"] = "The price cannot be negative."
 
         if self.created_by_id is None:
-            errors["created_by_id"] = "Created by is required."
+            errors["created_by"] = "Created by is required."
 
         if self.created_by_id and self.order_id and self.product_id:
             if self.order.restaurant_id == self.product.restaurant_id:
