@@ -1,3 +1,4 @@
+from models import Order, Product
 from restaurant.models import Product, Restaurant, Order, OrderItem
 from django.db import models
 from django.contrib.auth.models import User
@@ -41,7 +42,7 @@ class KitchenTicket(models.Model):
 
         if self.created_by and self.restaurant:
 
-            if not (self.created_by == self.restaurant.user ) and not self.restaurant.employees.filter(user=self.created_by,status=True).exists():
+            if not (self.created_by_id == self.restaurant.user_id ) and not self.restaurant.employees.filter(user=self.created_by,status=True).exists():
                 errors["created_by"] = "sizga mumkin emas"
 
 
@@ -68,3 +69,46 @@ class KitchenTicketItem(models.Model):
 
     class Meta:
         ordering = ["created_at"]
+
+    def clean(self):
+        super().clean()
+        errors = {}
+        if self.restaurant_id is None:
+            errors["restaurant_id"] = "restaurantni kiritish kere"
+
+        if self.order_item_id is None:
+            errors["order_item_id"] = "order_itemni kiritish kere"
+
+        if self.ticket_id is None:
+            errors["ticket_id"] = "ticketni kiritish kere"
+
+        if self.product_id is None:
+            errors["product_id"] = "producti kiritish kere"
+
+        if self.restaurant_id and self.order_item_id and self.ticket_id and self.product_id:
+            if not (self.restaurant_id == self.order_item.order.restaurant_id == self.ticket.restaurant_id == self.product.restaurant_id):
+                errors["restaurant"] = "restaurantlar bir biriga teng emas"
+
+        if self.order_item_id and self.ticket_id:
+            if not (self.order_item.order_id == self.ticket.order_id):
+                errors["order_id"] = "orderidlar bir biriga teng emas"
+
+        if self.order_item_id and self.product_id:
+            if not (self.order_item.product_id == self.product_id):
+                errors["product_id"] = "product bir biriga teng emas"
+
+        if self.quantity_id is None:
+            errors["quantity"] = "quantityni kiritish kere"
+
+        if self.quantity_id and self.quantity_id <= 0:
+            errors["quantity_id"] = "quantity 0dan katta bo'lishi kere"
+
+        if self.accepted_by_id is None:
+            errors["accepted_by"] = "accepted_by kiritish kere"
+
+        if self.accepted_by_id and self.restaurant_id:
+            if not (self.accepted_by.user_id == self.restaurant.user_id) and not self.restaurant.employees.filter(user=self.accepted_by,status=True).exists():
+                errors["accepted_by"] = "sizga mumkin emas"
+
+        if errors:
+            raise ValidationError(errors)
