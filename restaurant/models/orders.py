@@ -30,13 +30,13 @@ class Order(models.Model):
             errors["table"] = "tableni kiritish kere"
 
         if self.table_id and self.restaurant_id:
-            if not (self.table.restaurant_id == self.restaurant_id):
+            if self.table.restaurant_id != self.restaurant_id:
                 errors["restaurant"] = "restaurantlar bir xil emas"
 
         if self.created_by_id is None:
             errors["created_by_id"] = "created_byni kiritish kere"
 
-        if self.created_by_id:
+        if self.created_by_id and self.restaurant_id:
             if not (self.created_by_id == self.restaurant.user_id) and not self.restaurant.employees.filter(user=self.created_by,status=True).exists():
                 errors["created_by"] = "sizga mumkin emas"
 
