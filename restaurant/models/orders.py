@@ -1,11 +1,8 @@
-from decimal import Decimal
-from django.utils import timezone
-
 from django.db import models
 from .core import Restaurant, Table
 from .catalog import Product
-from .finance import FlashSale
 from django.contrib.auth.models import User
+from django.core.exceptions import ValidationError
 
 class Order(models.Model):
     restaurant = models.ForeignKey(Restaurant,on_delete=models.CASCADE,related_name='orders')
@@ -21,6 +18,31 @@ class Order(models.Model):
 
     def __str__(self):
         return self.restaurant.name
+
+    def clean(self):
+        super().clean()
+        errors = {}
+
+        if self.restaurant_id is None:
+            errors["restaurant"] = "restaurantni kiritish kere"
+
+        if self.table_id is None:
+            errors["table"] = "tableni kiritish kere"
+
+        if self.table_id and self.restaurant_id:
+            if not (self.table.restaurant_id == self.restaurant_id):
+                errors["restaurant"] = "restaurantlar bir xil emas"
+
+        if self.created_by_id is None:
+            errors["created_by_id"] = "created_byni kiritish kere"
+
+        if self.created_by_id:
+            if not (self.created_by_id == self.restaurant.user_id) and not self.restaurant.employees.filter(user=self.created_by,status=True).exists():
+                errors["created_by"] = "sizga mumkin emas"
+
+        if errors:
+            raise ValidationError(errors)
+
 
 
     class Meta:

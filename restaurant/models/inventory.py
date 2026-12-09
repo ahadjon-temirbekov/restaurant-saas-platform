@@ -65,6 +65,10 @@ class Ingredient(models.Model):
         if errors:
             raise ValidationError(errors)
 
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save()
+
     def __str__(self):
         return f"{self.name} — {self.stock_quantity} {self.get_unit_display()}"
 
@@ -158,3 +162,7 @@ class RecipeItem(models.Model):
             return Decimal("0.00")
 
         return self.quantity_required * self.ingredient.cost_per_unit
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save()

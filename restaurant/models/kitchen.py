@@ -49,6 +49,9 @@ class KitchenTicket(models.Model):
         if errors:
             raise ValidationError(errors)
 
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save()
 
     def __str__(self):
         return f"Kitchen ticket #{self.id}"
@@ -100,8 +103,8 @@ class KitchenTicketItem(models.Model):
         if self.quantity is None:
             errors["quantity"] = "quantityni kiritish kere"
 
-        if self.quantity and self.quantity <= Decimal('0'):
-            errors["quantity"] = "quantity 0dan katta bo'lishi kere"
+        if self.quantity is not None and self.quantity <= Decimal('0'):
+            errors["quantity"] = "quantity 0dan katta bo'lishi kerak"
 
         if self.accepted_by_id is None:
             errors["accepted_by"] = "accepted_by kiritish kere"
@@ -112,3 +115,7 @@ class KitchenTicketItem(models.Model):
 
         if errors:
             raise ValidationError(errors)
+
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save()
