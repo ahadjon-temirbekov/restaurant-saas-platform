@@ -44,6 +44,9 @@ class Order(models.Model):
         if errors:
             raise ValidationError(errors)
 
+    def save(self, *args, **kwargs):
+        self.full_clean()
+        super().save(*args, **kwargs)
 
     class Meta:
         ordering = ["-created"]
@@ -66,7 +69,48 @@ class OrderItem(models.Model):
     created = models.DateTimeField(auto_now_add=True)
     updated = models.DateTimeField(auto_now=True)
 
+    def clean(self):
+        super().clean()
+        errors = {}
+
+        if self.order_id is None:
+            errors["order"] = "Order is required."
+
+        if self.product_id is None:
+            errors["product"] = "Product is required."
+
+        if self.order_id and self.product_id:
+            if self.order.restaurant_id != self.product.restaurant_id:
+                errors["restaurant"] = "The restaurant does not match."
+
+        if self.quantity is None:
+            errors["quantity"] = "Quantity is required."
+
+        if self.quantity and self.quantity <= 0:
+            errors["quantity"] = "The quantity must be greater than 0."
+
+        if self.price is None:
+            errors["price"] = "Price is required."
+
+        if self.price and self.price < 0:
+            errors["price"] = "The price must be greater than 0."
+
+        if self.created_by_id is None:
+            errors["created_by_id"] = "Created by is required."
+
+        if self.created_by_id and self.order_id and self.product_id:
+            if self.order.restaurant_id == self.product.restaurant_id:
+                if not (self.created_by_id == self.order.restaurant.user_id) and not self.order.restaurant.employees.filter(
+                        user=self.created_by, status=True).exists():
+                    errors["created_by"] = "You do not have permission to perform this action."
+
+        if errors:
+            raise ValidationError(errors)
+
+
+
     def save(self, *args, **kwargs):
+        self.full_clean()
         self.total_price = self.quantity * self.price
         super().save(*args, **kwargs)
 

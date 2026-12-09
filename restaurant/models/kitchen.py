@@ -118,4 +118,5 @@ class KitchenTicketItem(models.Model):
 
     def save(self, *args, **kwargs):
         self.full_clean()
-        super().save()
+        super().save(*args, **kwargs)
+
