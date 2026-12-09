@@ -1,8 +1,8 @@
-from models import Order, Product
 from restaurant.models import Product, Restaurant, Order, OrderItem
 from django.db import models
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
+from decimal import Decimal
 
 class KitchenStatus(models.TextChoices):
     PENDING = "pending", "Kutilmoqda"
@@ -97,17 +97,17 @@ class KitchenTicketItem(models.Model):
             if not (self.order_item.product_id == self.product_id):
                 errors["product_id"] = "product bir biriga teng emas"
 
-        if self.quantity_id is None:
+        if self.quantity is None:
             errors["quantity"] = "quantityni kiritish kere"
 
-        if self.quantity_id and self.quantity_id <= 0:
+        if self.quantity and self.quantity <= Decimal('0'):
             errors["quantity_id"] = "quantity 0dan katta bo'lishi kere"
 
         if self.accepted_by_id is None:
             errors["accepted_by"] = "accepted_by kiritish kere"
 
         if self.accepted_by_id and self.restaurant_id:
-            if not (self.accepted_by.user_id == self.restaurant.user_id) and not self.restaurant.employees.filter(user=self.accepted_by,status=True).exists():
+            if not (self.accepted_by_id == self.restaurant.user_id) and not self.restaurant.employees.filter(user=self.accepted_by,status=True).exists():
                 errors["accepted_by"] = "sizga mumkin emas"
 
         if errors:
