@@ -86,7 +86,7 @@ class OrderItem(models.Model):
         if self.quantity is None:
             errors["quantity"] = "Quantity is required."
 
-        if self.quantity and self.quantity <= 0:
+        if self.quantity is not None and self.quantity <= 0:
             errors["quantity"] = "The quantity must be greater than 0."
 
         if self.price is None:
