@@ -101,7 +101,7 @@ class KitchenTicketItem(models.Model):
             errors["quantity"] = "quantityni kiritish kere"
 
         if self.quantity and self.quantity <= Decimal('0'):
-            errors["quantity_id"] = "quantity 0dan katta bo'lishi kere"
+            errors["quantity"] = "quantity 0dan katta bo'lishi kere"
 
         if self.accepted_by_id is None:
             errors["accepted_by"] = "accepted_by kiritish kere"
