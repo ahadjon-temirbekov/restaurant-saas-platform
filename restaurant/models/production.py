@@ -2,6 +2,7 @@ from django.contrib.auth.models import User
 from django.db import models
 from django.core.exceptions import ValidationError
 from restaurant.models import Restaurant,Product
+from decimal import Decimal
 
 class ProductionBatch(models.Model):
     restaurant = models.ForeignKey(
@@ -44,8 +45,23 @@ class ProductionBatch(models.Model):
 
     def clean(self):
         super().clean()
+        errors = {}
 
-        if self.product and self.product.restaurant != self.restaurant:
-            raise ValidationError({
-                "product": "Tanlangan taom ushbu restoranga tegishli emas."
-            })
+        if self.restaurant_id is None:
+            errors["restaurant"] = "Restaurant is required."
+
+        if self.product_id is None:
+            errors["product"] = "Product is required."
+
+        if self.restaurant_id and self.product_id:
+            if self.product.restaurant_id != self.restaurant_id:
+                errors["restaurant"] = "Restaurant is required."
+
+        if self.quantity_produced is None:
+            errors["quantity_produced"] = "Quantity is required."
+
+        if self.quantity_produced is not None and self.quantity_produced <= Decimal("0"):
+            errors["quantity"] = "The quantity must be greater than 0."
+
+        if errors:
+            raise ValidationError(errors)
