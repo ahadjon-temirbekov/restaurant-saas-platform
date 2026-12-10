@@ -55,13 +55,14 @@ class ProductionBatch(models.Model):
 
         if self.restaurant_id and self.product_id:
             if self.product.restaurant_id != self.restaurant_id:
-                errors["restaurant"] = "Restaurant is required."
+                errors["product"] = "The selected product does not belong to this restaurant."
 
         if self.quantity_produced is None:
-            errors["quantity_produced"] = "Quantity is required."
+            errors["quantity_produced"] = "Quantity produced is required."
 
         if self.quantity_produced is not None and self.quantity_produced <= Decimal("0"):
-            errors["quantity"] = "The quantity must be greater than 0."
+            errors["quantity_produced"] = "Quantity produced must be greater than 0."
 
         if errors:
             raise ValidationError(errors)
+
