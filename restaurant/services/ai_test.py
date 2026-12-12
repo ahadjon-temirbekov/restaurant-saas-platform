@@ -6,7 +6,7 @@ from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticated
 from rest_framework import status
 
-from restaurant.models import Restaurant
+from restaurant.models import Restaurant,Order
 
 
 client = Groq(api_key=os.getenv("AI_API"))
@@ -28,8 +28,12 @@ class AIChatView(APIView):
         restaurants = Restaurant.objects.filter(
             user=request.user
         )
+        orders = Order.objects.filter(
+            restaurant__user=request.user
+        ).order_by("-created")[:20]
 
         restaurant_data = []
+        order_data = []
 
         for restaurant in restaurants:
             restaurant_data.append({
@@ -39,9 +43,26 @@ class AIChatView(APIView):
                 "address": restaurant.address,
             })
 
+        for order in orders:
+            order_data.append({
+                "id": order.id,
+                "restaurant": order.restaurant.name,
+                "table": order.table.name,
+                "complete": order.complete,
+                "total_price": order.total_price,
+                "created_by": order.created_by.username if order.created_by else None,                "discount_amount": order.discount_amount,
+                "final_price": order.final_price,
+                "flash_sale_title": order.flash_sale_title,
+                "created": order.created.isoformat() if order.created else None,
+                "updated": order.updated.isoformat() if order.updated else None,
+            })
+
         # AI uchun ma'lumot tayyorlash
         context = json.dumps(
-            restaurant_data,
+            {
+                "restaurants": restaurant_data,
+                "orders": order_data
+            },
             ensure_ascii=False
         )
 
