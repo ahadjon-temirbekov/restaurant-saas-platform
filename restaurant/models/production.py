@@ -60,18 +60,26 @@ class ProductionBatch(models.Model):
         if self.quantity_produced is None:
             errors["quantity_produced"] = "Quantity produced is required."
 
-        if self.quantity_produced is not None and self.quantity_produced <= Decimal("0"):
+        elif self.quantity_produced <= Decimal("0"):
             errors["quantity_produced"] = "Quantity produced must be greater than 0."
 
         if self.created_by_id is None:
             errors["created_by"] = "Created by is required."
 
         if self.created_by_id and self.restaurant_id:
-            if not (self.created_by_id == self.restaurant.user_id) and not self.restaurant.employees.filter(
-                user=self.created_by,status=True
-            ).exists():
-                errors["created_by"] = "The selected employee does not belong to this restaurant."
+            if self.created_by_id != self.restaurant.user_id:
+                if not self.restaurant.employees.filter(
+                        user_id=self.created_by_id,
+                        status=True
+                ).exists():
+                    errors["created_by"] = (
+                        "The selected employee does not belong to this restaurant."
+                    )
 
         if errors:
             raise ValidationError(errors)
 
+
+    def save(self,*args,**kwargs):
+        self.full_clean()
+        super().save(*args,**kwargs)
