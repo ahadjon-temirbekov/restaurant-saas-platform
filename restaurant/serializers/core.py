@@ -10,12 +10,14 @@ class MyRestaurantSerializer(RestaurantSerializer):
     role = serializers.SerializerMethodField()
 
     def get_role(self, obj):
+        print(obj.employees.all())
+
         user = self.context['request'].user
 
         if obj.user_id == user.id:
             return "OWNER"
 
-        if obj.current_user_employees:
+        if obj.employees.filter(user=user,status=True).exists():
             return "EMPLOYEE"
 
         return None
