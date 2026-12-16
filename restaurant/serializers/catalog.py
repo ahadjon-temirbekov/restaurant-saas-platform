@@ -17,8 +17,13 @@ class CategorySerializer(serializers.ModelSerializer):
 
     def validate_restaurant(self,restaurant):
         request = self.context.get('request')
+        user = getattr(request, "user", None)
+
         if restaurant is None or not request.user.is_authenticated:
             raise serializers.ValidationError("Bu amal uchun autentifikatsiya talab qilinadi.")
+
+        if restaurant is None:
+            raise serializers.ValidationError("Restoran ko‘rsatilmagan.")
 
         if restaurant.user_id != request.user.id:
             raise serializers.ValidationError("Faqat o'z restoraningizga kategoriya qo'sha olasiz.")
@@ -72,3 +77,10 @@ class ProductSerializer(serializers.ModelSerializer):
             })
 
         return attrs
+
+    def validate_price(self, price):
+        if price < 0:
+            raise serializers.ValidationError("narx 0 dan katta bolishi kere")
+        
+        return price
+

@@ -34,6 +34,13 @@ class EmployeeSerializer(serializers.ModelSerializer):
     def validate(self, attrs):
         job = attrs.get('job', self.instance.job if self.instance else None)
         salary = attrs.get('salary', self.instance.salary if self.instance else None)
+        restaurant = attrs.get('restaurant', self.instance.restaurant if self.instance else None)
+
+        if job is None:
+            raise serializers.ValidationError("no job")
+
+        if restaurant is None:
+            raise serializers.ValidationError("no restaurant")
 
         if job and salary is not None:
             if not job.min_salary <= salary <= job.max_salary:
@@ -41,8 +48,16 @@ class EmployeeSerializer(serializers.ModelSerializer):
                     'salary': f"Oylik {job.min_salary} va {job.max_salary} oralig'ida bo'lishi kerak."
                 })
 
+        if restaurant.id != job.restaurant.id:
+            raise serializers.ValidationError("restaurant bilan jobni restauranti teng emas ")
+
         return attrs
 
+    def validate_salary(self,salary):
+        if salary < 0:
+            raise serializers.ValidationError("narx 0 dan bolishi kerak.")
+
+        return salary
 
 class JobSerializer(serializers.ModelSerializer):
     restaurant_name = serializers.CharField(source='restaurant.name', read_only=True)

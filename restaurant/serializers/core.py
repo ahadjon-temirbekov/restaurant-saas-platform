@@ -1,4 +1,6 @@
 from rest_framework import serializers
+
+from models import Restaurant
 from restaurant.models import Restaurant,Table
 
 class RestaurantSerializer(serializers.ModelSerializer):
@@ -36,3 +38,18 @@ class TableSerializer(serializers.ModelSerializer):
             'updated_at',
         ]
         read_only_fields = ['status']
+
+    def validate_restaurant(self, restaurant):
+        request = self.context.get("request")
+        user = getattr(request, "user", None)
+
+        if not user or not user.is_authenticated:
+            raise serializers.ValidationError("Tizimga kirish talab etiladi.")
+
+        if restaurant is None:
+            raise serializers.ValidationError("Restoran ko‘rsatilmagan.")
+
+        if restaurant.user_id != user.id:
+            raise serializers.ValidationError("Bu restoran sizga tegishli emas.")
+
+        return restaurant
