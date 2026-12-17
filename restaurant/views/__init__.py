@@ -15,3 +15,4 @@ from .production_batch_views import *
 from .recipe_item_views import *
 from .profile_views import *
 from .available_users_views import *
+from .kitchen_views import *

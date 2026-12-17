@@ -20,6 +20,7 @@ router.register('ingredients', views.IngredientViewSet)
 router.register('recipe-items', views.RecipeItemViewSet)
 router.register('production-batches', views.ProductionBatchViewSet)
 router.register('profile', views.ProfileViewSet,basename='profile')
+router.register('kitchen-ticket', views.KitchenTicketViewSet,basename='kitchen-ticket')
 
 urlpatterns = [
     path('',include(router.urls)),
