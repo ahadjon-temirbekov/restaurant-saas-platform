@@ -4,6 +4,7 @@ from restaurant.models import KitchenTicket,KitchenTicketItem
 from restaurant.serializers import KitchenTicketSerializer,KitchenTicketItemSerializer
 from rest_framework.permissions import IsAuthenticated
 from restaurant.permissions import IsKitchenOwner
+from rest_framework.exceptions import PermissionDenied, ValidationError
 
 
 class KitchenTicketViewSet(viewsets.ModelViewSet):
@@ -31,7 +32,24 @@ class KitchenTicketViewSet(viewsets.ModelViewSet):
         ).distinct()
 
     def perform_create(self, serializer):
-        serializer.save(created_by=self.request.user)
+        user = self.request.user
+        restaurant = serializer.validated_data.get('restaurant')
+
+        if restaurant is None:
+            raise ValidationError({"restaurant": "Restoran ko'rsatilishi shart."})
+
+        is_owner = restaurant.user == user
+        is_active_employee = restaurant.employees.filter(
+            user=user,
+            status=True
+        ).exists()
+
+        if not (is_owner or is_active_employee):
+            raise PermissionDenied(
+                "Sizda ushbu restoranga ma'lumot qo'shish huquqi yo'q."
+            )
+
+        serializer.save(created_by=user)
 
 
 class KitchenTicketItemViewSet(viewsets.ModelViewSet):
