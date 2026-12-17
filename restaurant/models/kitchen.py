@@ -94,45 +94,89 @@ class KitchenTicketItem(models.Model):
     class Meta:
         ordering = ["created_at"]
 
+
     def clean(self):
         super().clean()
         errors = {}
-        if self.restaurant_id is None:
-            errors["restaurant_id"] = "restaurantni kiritish kere"
 
-        if self.order_item_id is None:
-            errors["order_item_id"] = "order_itemni kiritish kere"
+        if self.restaurant_id is None:
+            errors["restaurant"] = "Restaurantni kiritish kerak."
 
         if self.ticket_id is None:
-            errors["ticket_id"] = "ticketni kiritish kere"
+            errors["ticket"] = "Ticketni kiritish kerak."
+
+        if self.order_item_id is None:
+            errors["order_item"] = "Order itemni kiritish kerak."
 
         if self.product_id is None:
-            errors["product_id"] = "producti kiritish kere"
+            errors["product"] = "Productni kiritish kerak."
 
-        if self.restaurant_id and self.order_item_id and self.ticket_id and self.product_id:
-            if not (self.restaurant_id == self.order_item.order.restaurant_id == self.ticket.restaurant_id == self.product.restaurant_id):
-                errors["restaurant"] = "restaurantlar bir biriga teng emas"
+        if (
+            self.restaurant_id
+            and self.ticket_id
+            and self.order_item_id
+            and self.product_id
+        ):
+            if not (
+                self.restaurant_id
+                == self.ticket.restaurant_id
+                == self.order_item.order.restaurant_id
+                == self.product.restaurant_id
+            ):
+                errors["restaurant"] = (
+                    "Restaurantlar bir-biriga mos emas."
+                )
 
-        if self.order_item_id and self.ticket_id:
-            if not (self.order_item.order_id == self.ticket.order_id):
-                errors["order_id"] = "orderidlar bir biriga teng emas"
+        if self.ticket_id and self.order_item_id:
+            if self.ticket.order_id != self.order_item.order_id:
+                errors["order_item"] = (
+                    "OrderItem ushbu ticketning orderiga tegishli emas."
+                )
 
         if self.order_item_id and self.product_id:
-            if not (self.order_item.product_id == self.product_id):
-                errors["product_id"] = "product bir biriga teng emas"
+            if self.order_item.product_id != self.product_id:
+                errors["product"] = (
+                    "Product order itemdagi product bilan mos emas."
+                )
 
         if self.quantity is None:
-            errors["quantity"] = "quantityni kiritish kere"
+            errors["quantity"] = "Quantityni kiritish kerak."
 
-        if self.quantity is not None and self.quantity <= Decimal('0'):
-            errors["quantity"] = "quantity 0dan katta bo'lishi kerak"
+        elif self.quantity <= Decimal("0"):
+            errors["quantity"] = "Quantity 0 dan katta bo'lishi kerak."
 
-        if self.accepted_by_id is None:
-            errors["accepted_by"] = "accepted_by kiritish kere"
+        if self.status not in KitchenStatus.values:
+            errors["status"] = "Noto'g'ri status."
+
+        accepted_statuses = [
+            KitchenStatus.ACCEPTED,
+            KitchenStatus.PREPARING,
+            KitchenStatus.READY,
+            KitchenStatus.SERVED,
+        ]
+
+        if self.status in accepted_statuses and self.accepted_by_id is None:
+            errors["accepted_by"] = (
+                "Bu status uchun accepted_by kiritilishi kerak."
+            )
 
         if self.accepted_by_id and self.restaurant_id:
-            if not (self.accepted_by_id == self.restaurant.user_id) and not self.restaurant.employees.filter(user=self.accepted_by,status=True).exists():
-                errors["accepted_by"] = "sizga mumkin emas"
+            is_owner = self.accepted_by_id == self.restaurant.user_id
+            is_active_employee = self.restaurant.employees.filter(
+                user_id=self.accepted_by_id,
+                status=True
+            ).exists()
+
+            if not (is_owner or is_active_employee):
+                errors["accepted_by"] = (
+                    "Bu foydalanuvchi ushbu restaurantda ishlamaydi."
+                )
+
+        # 8. READY status uchun ready_at tekshiruvi
+        if self.status == KitchenStatus.READY and self.ready_at is None:
+            errors["ready_at"] = (
+                "READY statusida ready_at bo'lishi kerak."
+            )
 
         if errors:
             raise ValidationError(errors)
@@ -140,4 +184,3 @@ class KitchenTicketItem(models.Model):
     def save(self, *args, **kwargs):
         self.full_clean()
         super().save(*args, **kwargs)
-
