@@ -70,13 +70,6 @@ class KitchenTicketItem(models.Model):
     updated_at = models.DateTimeField(auto_now=True)
     ready_at = models.DateTimeField(null=True, blank=True)
 
-    def set_status(self,new_status):
-        if new_status not in KitchenStatus.choices:
-            raise ValidationError("Invalid status")
-
-        self.status = new_status
-        self.save()
-
     def is_transition_allowed(self,new_status):
         allowed_transitions = {
             KitchenStatus.PENDING: [KitchenStatus.ACCEPTED,KitchenStatus.CANCELLED],
@@ -85,6 +78,18 @@ class KitchenTicketItem(models.Model):
             KitchenStatus.READY: [KitchenStatus.SERVED,KitchenStatus.CANCELLED],
         }
         return new_status in allowed_transitions.get(self.status,[])
+
+
+    def set_status(self,new_status):
+        if new_status not in KitchenStatus.values:
+            raise ValidationError("Invalid status")
+
+        if not self.is_transition_allowed(new_status):
+            raise ValidationError("The status cannot be updated.")
+
+        self.status = new_status
+        self.save()
+
 
     class Meta:
         ordering = ["created_at"]
