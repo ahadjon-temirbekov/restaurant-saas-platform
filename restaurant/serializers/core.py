@@ -1,6 +1,5 @@
 from rest_framework import serializers
 
-from models import Restaurant
 from restaurant.models import Restaurant,Table
 
 class RestaurantSerializer(serializers.ModelSerializer):
@@ -12,7 +11,6 @@ class MyRestaurantSerializer(RestaurantSerializer):
     role = serializers.SerializerMethodField()
 
     def get_role(self, obj):
-        print(obj.employees.all())
 
         user = self.context['request'].user
 
