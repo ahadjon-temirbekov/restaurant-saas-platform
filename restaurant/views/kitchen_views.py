@@ -38,7 +38,7 @@ class KitchenTicketViewSet(viewsets.ModelViewSet):
         if restaurant is None:
             raise ValidationError({"restaurant": "Restoran ko'rsatilishi shart."})
 
-        is_owner = restaurant.user == user
+        is_owner = restaurant.user_id == user.id
         is_active_employee = restaurant.employees.filter(
             user=user,
             status=True
