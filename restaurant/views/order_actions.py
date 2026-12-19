@@ -77,7 +77,8 @@ class AddToOrderView(APIView):
         order, _ = Order.objects.get_or_create(
             restaurant=restaurant,
             table=table,
-            complete=False
+            complete=False,
+            created_by=request.user,
         )
 
         order_item, item_created = OrderItem.objects.get_or_create(
@@ -87,7 +88,8 @@ class AddToOrderView(APIView):
                 "quantity": quantity,
                 "price": product.price,
                 "total_price": quantity * product.price
-            }
+            },
+            created_by=request.user,
         )
 
         if not item_created:
