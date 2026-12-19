@@ -1,7 +1,7 @@
 from django.db import transaction
 from rest_framework import serializers
 from restaurant.models import ProductionBatch,RecipeItem,Ingredient
-
+from decimal import Decimal, ROUND_UP
 
 class ProductionBatchSerializer(serializers.ModelSerializer):
     restaurant_name = serializers.CharField(
@@ -110,8 +110,8 @@ class ProductionBatchSerializer(serializers.ModelSerializer):
                     })
 
                 total_required = (
-                    recipe.quantity_required * quantity
-                )
+                        recipe.quantity_required * quantity
+                ).quantize(Decimal("0.001"), rounding=ROUND_UP)
 
                 if ingredient.stock_quantity < total_required:
                     raise serializers.ValidationError({

@@ -75,6 +75,27 @@ class KitchenTicketItemViewSet(viewsets.ModelViewSet):
             )
         ).distinct()
 
+    def perform_create(self, serializer):
+        user = self.request.user
+        restaurant = serializer.validated_data.get("restaurant")
+
+        if restaurant is None:
+            raise ValidationError({"restaurant": "Restoran ko'rsatilishi shart."})
+
+        is_owner = restaurant.user_id == user.id
+        is_active_employee = restaurant.employees.filter(
+            user=user,
+            status=True
+        ).exists()
+
+        if not (is_owner or is_active_employee):
+            raise PermissionDenied(
+                "Sizda ushbu restoranga ma'lumot qo'shish huquqi yo'q."
+            )
+
+        serializer.save()
+
+
 
 
 
