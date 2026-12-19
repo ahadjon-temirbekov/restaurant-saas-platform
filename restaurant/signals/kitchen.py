@@ -16,7 +16,7 @@ def create_order_item_kitchen_ticket_item(sender, instance, created, **kwargs):
     if created:
         KitchenTicketItem.objects.create(
             restaurant=instance.order.restaurant,
-            ticket=instance,
+            ticket=instance.order.kitchen_tickets.get(),
             order_item=instance,
             product=instance.product,
             quantity=instance.quantity
