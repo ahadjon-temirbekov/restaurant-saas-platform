@@ -7,5 +7,6 @@ def create_order_kitchen(sender, instance, created, **kwargs):
     if created:
         KitchenTicket.objects.create(
             restaurant=instance.restaurant,
-            order=instance
+            order=instance,
+            created_by=instance.created_by
         )
