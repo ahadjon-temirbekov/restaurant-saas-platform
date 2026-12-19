@@ -5,7 +5,7 @@ from restaurant.serializers import KitchenTicketSerializer,KitchenTicketItemSeri
 from rest_framework.permissions import IsAuthenticated
 from restaurant.permissions import IsKitchenTicketOwner,IsKitchenTicketItemOwner
 from rest_framework.exceptions import PermissionDenied, ValidationError
-
+from rest_framework.response import Response
 
 class KitchenTicketViewSet(viewsets.ModelViewSet):
     queryset = KitchenTicket.objects.none()
@@ -98,20 +98,36 @@ class KitchenTicketItemViewSet(viewsets.ModelViewSet):
     def update(self, request, *args, **kwargs):
         obj = self.get_object()
         user = request.user
+
         is_owner = obj.restaurant.user_id == user.id
         is_active_employee = obj.restaurant.employees.filter(
             user=user,
             status=True
         ).exists()
+
         if not (is_owner or is_active_employee):
             raise PermissionDenied("Sizda bu amalni bajarish huquqi yo'q.")
 
+        if "status" in request.data:
+            if set(request.data.keys()) != {"status"}:
+                raise ValidationError(
+                    "Status o'zgartirilganda boshqa maydonlarni yubormang."
+                )
+
+            obj.set_status(
+                new_status=request.data["status"],
+                user=user
+            )
+
+            serializer = self.get_serializer(obj)
+            return Response(serializer.data)
+
         if is_active_employee and not is_owner:
-            if set(request.data.keys()) != {'status'}:
-                raise ValidationError("Oshxona xodimi faqat statusni o'zgartira oladi.")
+            raise PermissionDenied(
+                "Oshxona xodimi faqat statusni o'zgartira oladi."
+            )
 
         return super().update(request, *args, **kwargs)
-
 
 
 
