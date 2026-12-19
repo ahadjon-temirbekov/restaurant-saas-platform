@@ -88,7 +88,9 @@ class KitchenTicketItem(models.Model):
             raise ValidationError("Bu statusga o'tish mumkin emas.")
 
         self.status = new_status
-        self.accepted_by = user
+
+        if new_status == KitchenStatus.ACCEPTED:
+            self.accepted_by = user
 
         if new_status == KitchenStatus.READY:
             self.ready_at = timezone.now()
