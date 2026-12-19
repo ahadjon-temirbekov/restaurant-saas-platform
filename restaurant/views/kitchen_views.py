@@ -3,7 +3,7 @@ from rest_framework import viewsets
 from restaurant.models import KitchenTicket,KitchenTicketItem
 from restaurant.serializers import KitchenTicketSerializer,KitchenTicketItemSerializer
 from rest_framework.permissions import IsAuthenticated
-from restaurant.permissions import IsKitchenOwner
+from restaurant.permissions import IsKitchenTicketOwner,IsKitchenTicketItemOwner
 from rest_framework.exceptions import PermissionDenied, ValidationError
 
 
@@ -11,7 +11,7 @@ class KitchenTicketViewSet(viewsets.ModelViewSet):
     queryset = KitchenTicket.objects.none()
     serializer_class = KitchenTicketSerializer
 
-    permission_classes = [IsAuthenticated, IsKitchenOwner]
+    permission_classes = [IsAuthenticated, IsKitchenTicketOwner]
 
 
     def get_queryset(self):
@@ -56,7 +56,7 @@ class KitchenTicketItemViewSet(viewsets.ModelViewSet):
     queryset = KitchenTicketItem.objects.none()
     serializer_class = KitchenTicketItemSerializer
 
-    permission_classes = [IsAuthenticated, IsKitchenOwner]
+    permission_classes = [IsAuthenticated, IsKitchenTicketItemOwner]
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):

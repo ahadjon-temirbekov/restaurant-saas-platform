@@ -170,7 +170,7 @@ class IsProductOwner(permissions.BasePermission):
 
         return False
 
-class IsKitchenOwner(permissions.BasePermission):
+class IsKitchenTicketOwner(permissions.BasePermission):
     def has_object_permission(self, request, view, obj):
         is_owner = obj.restaurant.user == request.user
 
@@ -182,5 +182,19 @@ class IsKitchenOwner(permissions.BasePermission):
                 user=request.user,
                 status=True
             ).exists()
+
+        return False
+
+
+class IsKitchenTicketItemOwner(permissions.BasePermission):
+    def has_object_permission(self, request, view, obj):
+        is_owner = obj.restaurant.user == request.user
+        is_active_employee = obj.restaurant.employees.filter(
+                user=request.user,
+                status=True
+            ).exists()
+
+        if is_owner or is_active_employee:
+            return True
 
         return False
