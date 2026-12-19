@@ -95,7 +95,22 @@ class KitchenTicketItemViewSet(viewsets.ModelViewSet):
 
         serializer.save()
 
+    def update(self, request, *args, **kwargs):
+        obj = self.get_object()
+        user = request.user
+        is_owner = obj.restaurant.user_id == user.id
+        is_active_employee = obj.restaurant.employees.filter(
+            user=user,
+            status=True
+        ).exists()
+        if not (is_owner or is_active_employee):
+            raise PermissionDenied("Sizda bu amalni bajarish huquqi yo'q.")
 
+        if is_active_employee and not is_owner:
+            if set(request.data.keys()) != {'status'}:
+                raise ValidationError("Oshxona xodimi faqat statusni o'zgartira oladi.")
+
+        return super().update(request, *args, **kwargs)
 
 
 
