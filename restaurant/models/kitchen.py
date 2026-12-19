@@ -3,6 +3,7 @@ from django.db import models
 from django.contrib.auth.models import User
 from django.core.exceptions import ValidationError
 from decimal import Decimal
+from django.utils import timezone
 
 class KitchenStatus(models.TextChoices):
     PENDING = "pending", "Kutilmoqda"
@@ -79,15 +80,19 @@ class KitchenTicketItem(models.Model):
         }
         return new_status in allowed_transitions.get(self.status,[])
 
-
-    def set_status(self,new_status):
+    def set_status(self, new_status, user):
         if new_status not in KitchenStatus.values:
-            raise ValidationError("Invalid status")
+            raise ValidationError("Noto'g'ri status.")
 
         if not self.is_transition_allowed(new_status):
-            raise ValidationError("The status cannot be updated.")
+            raise ValidationError("Bu statusga o'tish mumkin emas.")
 
         self.status = new_status
+        self.accepted_by = user
+
+        if new_status == KitchenStatus.READY:
+            self.ready_at = timezone.now()
+
         self.save()
 
 
