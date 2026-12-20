@@ -58,6 +58,15 @@ class KitchenTicketViewSet(viewsets.ModelViewSet):
 
         serializer.save(created_by=user)
 
+    def update(self, request, *args, **kwargs):
+        obj = self.get_object()
+
+        if not obj.is_active:
+            raise PermissionDenied("Yopilgan ticketga o'zgartirish kiritish mumkin emas.")
+
+        return super().update(request, *args, **kwargs)
+
+
 
 class KitchenTicketItemViewSet(viewsets.ModelViewSet):
     queryset = KitchenTicketItem.objects.none()
