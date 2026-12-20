@@ -138,6 +138,10 @@ class KitchenTicketItemViewSet(viewsets.ModelViewSet):
         if not (is_owner or is_active_employee):
             raise PermissionDenied("Sizda bu amalni bajarish huquqi yo'q.")
 
+        if not obj.ticket.is_active:
+            raise PermissionDenied("Yopilgan ticketga o'zgartirish kiritish mumkin emas.")
+
+
         if "status" in request.data:
             if set(request.data.keys()) != {"status"}:
                 raise ValidationError(
