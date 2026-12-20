@@ -10,3 +10,4 @@ from .debt_filters import *
 from .employee_filters import *
 from .job_filters import *
 from .job_offer_filters import *
+from .kitchen_filters import *

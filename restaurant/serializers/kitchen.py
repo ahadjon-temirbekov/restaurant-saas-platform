@@ -5,6 +5,7 @@ from restaurant.models import KitchenTicket,KitchenTicketItem
 class KitchenTicketSerializer(serializers.ModelSerializer):
     restaurant_name = serializers.CharField(source="restaurant.name",read_only=True)
     created_by_name = serializers.CharField(source="created_by.first_name",read_only=True)
+    order_table = serializers.CharField(source="order.table.name",read_only=True)
     class Meta:
         model = KitchenTicket
         fields = [
@@ -12,6 +13,7 @@ class KitchenTicketSerializer(serializers.ModelSerializer):
             "restaurant",
             "restaurant_name",
             "order",
+            "order_table",
             "created_by",
             "created_by_name",
             "created_at",

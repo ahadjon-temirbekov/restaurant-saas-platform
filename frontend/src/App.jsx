@@ -40,6 +40,7 @@ import Ingredients from "./pages/ingredients/Ingredients.jsx";
 import AIChat from "./pages/AI/AIChat.jsx";
 import RecipeItem from "./pages/recipe_item/RecipeItem.jsx";
 import ProductionBatches from "./pages/production_batches/ProductionBatches.jsx";
+import Kitchen from "./pages/kitchen/Kitchen.jsx";
 
 // Himoyalangan Marshrutlar Tekshiruvi
 const ProtectedRoute = ({ children }) => {
@@ -89,6 +90,8 @@ const App = () => {
                 <Route path="/ai-chat" element={<AIChat />} />
                 
                 <Route path="/work-schedule" element={<WorkSchedule />} />
+
+                <Route path="/kitchen" element={<Kitchen />} />
 
                 <Route path="/flash-sale" element={<FlashSale />} />
 

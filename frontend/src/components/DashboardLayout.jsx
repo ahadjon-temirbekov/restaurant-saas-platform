@@ -109,6 +109,12 @@ const menuGroups = [
                 badge: "HOT",
                 hint: "Tezkor chegirmalar",
             },
+            {
+                title: "Kitchen",
+                path: "/kitchen",
+                icon: ChefHat,
+                hint: "Oshxona buyurtmalari va taomlar holati",
+            },
         ],
     },
     {

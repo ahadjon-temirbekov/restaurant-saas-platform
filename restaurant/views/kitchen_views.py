@@ -6,13 +6,20 @@ from rest_framework.permissions import IsAuthenticated
 from restaurant.permissions import IsKitchenTicketOwner,IsKitchenTicketItemOwner
 from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.response import Response
+from django_filters import rest_framework as django_filters
+from rest_framework import filters
+from restaurant.filters import KitchenTicketFilter,KitchenTicketItemFilter
 
 class KitchenTicketViewSet(viewsets.ModelViewSet):
     queryset = KitchenTicket.objects.none()
     serializer_class = KitchenTicketSerializer
 
     permission_classes = [IsAuthenticated, IsKitchenTicketOwner]
-
+    filter_backends = (django_filters.DjangoFilterBackend,filters.SearchFilter)
+    filterset_class = KitchenTicketFilter
+    search_fields = [
+        "restaurant__name",
+    ]
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
@@ -57,6 +64,14 @@ class KitchenTicketItemViewSet(viewsets.ModelViewSet):
     serializer_class = KitchenTicketItemSerializer
 
     permission_classes = [IsAuthenticated, IsKitchenTicketItemOwner]
+    filter_backends = (django_filters.DjangoFilterBackend,filters.SearchFilter)
+    filterset_class = KitchenTicketItemFilter
+    search_fields = [
+        "restaurant__name",
+        "product__name",
+        "quantity",
+        "status",
+    ]
 
     def get_queryset(self):
         if getattr(self, "swagger_fake_view", False):
