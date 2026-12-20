@@ -119,8 +119,8 @@ class KitchenTicketItem(models.Model):
         if self.product_id is None:
             errors["product"] = "Productni kiritish kerak."
 
-        if self.ticket and self.ticket.is_active == False:
-            errors["ticket"] = "Order yoqilgan"
+        if self.ticket and not self.ticket.is_active:
+            errors["ticket"] = "Yopilgan ticketga o'zgartirish kiritish mumkin emas."
 
         if (
             self.restaurant_id
@@ -183,7 +183,6 @@ class KitchenTicketItem(models.Model):
                     "Bu foydalanuvchi ushbu restaurantda ishlamaydi."
                 )
 
-        # 8. READY status uchun ready_at tekshiruvi
         if self.status == KitchenStatus.READY and self.ready_at is None:
             errors["ready_at"] = (
                 "READY statusida ready_at bo'lishi kerak."
