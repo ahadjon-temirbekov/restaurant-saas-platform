@@ -23,7 +23,7 @@ class KitchenTicketItemFilter(django_filters.FilterSet):
             "restaurant",
             "product",
             "min_quantity",
-            "min_quantity",
+            "max_quantity",
             "status",
             "created_at",
             "ready_at",
