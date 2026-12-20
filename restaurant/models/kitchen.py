@@ -18,6 +18,7 @@ class KitchenTicket(models.Model):
     restaurant = models.ForeignKey(Restaurant, on_delete=models.CASCADE, related_name='kitchen_tickets')
     order = models.ForeignKey(Order, on_delete=models.CASCADE, related_name='kitchen_tickets')
     created_by = models.ForeignKey(User,on_delete=models.PROTECT,related_name="created_kitchen_tickets")
+    is_active = models.BooleanField(default=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
