@@ -119,6 +119,9 @@ class KitchenTicketItem(models.Model):
         if self.product_id is None:
             errors["product"] = "Productni kiritish kerak."
 
+        if self.ticket and self.ticket.is_active == False:
+            errors["ticket"] = "Order yoqilgan"
+
         if (
             self.restaurant_id
             and self.ticket_id
