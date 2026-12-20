@@ -241,6 +241,12 @@ class OrderConfirm(APIView):
         order.complete = True
         order.save(update_fields=["complete"])
 
+        ticket = order.kitchen_tickets.filter(
+            is_active=True
+        )
+        ticket.is_active = False
+        ticket.save(update_fields=["is_active"])
+
         table.status = False
         table.save(update_fields=["status"])
 
